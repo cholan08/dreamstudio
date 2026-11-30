@@ -1,0 +1,299 @@
+// Database schema. After changing it:
+//   pnpm --filter @dreamstudio/server db:migrate   (creates + applies a migration on the Neon dev branch)
+// Data model overview: docs/TECH-STACK.md §5.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A company using the app (today: the client's design company). Every record belongs to one,
+/// so the app could serve more companies later. Branding settings come in M7.
+model Company {
+  id         String           @id @default(uuid())
+  name       String
+  /// Branding (data, not code): logo in storage, colour, and video intro / outro lines.
+  logoKey    String?
+  brandColor String           @default("#1f2937")
+  introText  String           @default("")
+  outroText  String           @default("")
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  projects   Project[]
+  users      User[]
+  materials  Material[]
+  aliases    MaterialAlias[]
+  furniture  FurnitureModel[]
+}
+
+enum ModelCategory {
+  SEATING
+  TABLE
+  STORAGE
+  BED
+  LIGHTING
+  APPLIANCE
+  DECOR
+  PLANT
+  KITCHENWARE
+  OTHER
+}
+
+/// A 3D model (furniture, decor) of the company's library. GLB file in metres.
+model FurnitureModel {
+  id           String        @id @default(uuid())
+  companyId    String
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name         String
+  category     ModelCategory
+  /// Storage keys of the GLB and the optional thumbnail image.
+  fileKey      String
+  thumbnailKey String?
+  /// Size measured from the file, mm (null if it could not be read).
+  widthMm      Int?
+  heightMm     Int?
+  depthMm      Int?
+  /// Where it came from and under which licence (required by our licensing rule).
+  source       String
+  license      String
+  /// Archived models stay visible in saved designs but are not offered any more.
+  archived     Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([companyId])
+}
+
+enum MaterialCategory {
+  WOOD
+  LAMINATE
+  STONE
+  TILE
+  METAL
+  GLASS
+  PAINT
+  FABRIC
+  OTHER
+}
+
+/// A material of the company's library, with its real-world texture size and licence.
+model Material {
+  id           String           @id @default(uuid())
+  companyId    String
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name         String
+  /// Supplier decor code, normalized (e.g. "6467 SF"); parts whose material / layer name contains it get this material.
+  code         String?
+  /// Supplier brand, e.g. "Merino".
+  brand        String?
+  category     MaterialCategory
+  /// Colour (tint when a colour map exists).
+  color        String           @default("#ffffff")
+  roughness    Float            @default(0.6)
+  metalness    Float            @default(0)
+  /// Real-world size of one texture repeat, in millimetres.
+  widthMm      Int              @default(1000)
+  heightMm     Int              @default(1000)
+  /// Storage keys of the texture images (null = none).
+  colorMap     String?
+  normalMap    String?
+  roughnessMap String?
+  /// Where it came from and under which licence (required by our licensing rule).
+  source       String
+  license      String
+  /// Archived materials stay visible in saved designs but are not offered any more.
+  archived     Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  aliases      MaterialAlias[]
+
+  @@index([companyId])
+  @@index([companyId, code])
+}
+
+/// A remembered choice: a Cabinet Vision material name always shows as this library material.
+model MaterialAlias {
+  id          String   @id @default(uuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// Normalized Cabinet Vision material name (normalizeSourceName in packages/shared).
+  sourceName  String
+  materialId  String
+  material    Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@unique([companyId, sourceName])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Login (Better Auth core tables + admin plugin fields). Field names must match Better Auth.
+// ---------------------------------------------------------------------------------------------
+
+/// A person who can sign in. Role and company are set by our own code, never by the user.
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  /// "admin" or "designer" (Better Auth admin plugin).
+  role          String?
+  banned        Boolean?  @default(false)
+  banReason     String?
+  banExpires    DateTime?
+  /// Not known to Better Auth: written only by our server (setup / user management).
+  companyId     String?
+  company       Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sessions      Session[]
+  accounts      Account[]
+
+  @@index([companyId])
+  @@map("user")
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  impersonatedBy String?
+
+  @@index([userId])
+  @@map("session")
+}
+
+/// Sign-in methods of a user. Email + password is providerId "credential" (password hash here).
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// One customer job, e.g. "Smith kitchen".
+model Project {
+  id           String        @id @default(uuid())
+  companyId    String
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name         String
+  customerName String?
+  status       ProjectStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  imports      Import[]
+
+  @@index([companyId])
+}
+
+enum ImportStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+/// One uploaded Cabinet Vision export, converted to a GLB. Re-importing a changed design
+/// creates the next version. Files live in storage under imports/<id>/.
+model Import {
+  id              String       @id @default(uuid())
+  projectId       String
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version         Int
+  fileName        String
+  status          ImportStatus @default(PROCESSING)
+  /// Message shown to the user when the import failed.
+  error           String?
+  importerVersion String?
+  /// The import report (ImportReport in packages/shared).
+  report          Json?
+  /// What was carried over from an earlier version (ImportSync in packages/shared).
+  sync            Json?
+  createdAt       DateTime     @default(now())
+  scene           Scene?
+  renders         Render[]
+
+  @@unique([projectId, version])
+  @@index([projectId])
+}
+
+/// Editor choices for one import (version): material per part; later furniture, lights, cameras.
+model Scene {
+  id          String   @id @default(uuid())
+  importId    String   @unique
+  import      Import   @relation(fields: [importId], references: [id], onDelete: Cascade)
+  /// SceneData in packages/shared (versioned JSON).
+  data        Json
+  /// User who saved last.
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum RenderType {
+  IMAGE
+  VIDEO
+}
+
+/// A photoreal image (M6) or video (M7) made in the designer's browser and saved with a version.
+model Render {
+  id            String     @id @default(uuid())
+  importId      String
+  import        Import     @relation(fields: [importId], references: [id], onDelete: Cascade)
+  type          RenderType @default(IMAGE)
+  /// "jpeg" or "png" for images.
+  format        String
+  width         Int
+  height        Int
+  /// RenderSettings in packages/shared.
+  settings      Json
+  fileKey       String
+  thumbnailKey  String?
+  createdById   String?
+  /// Name at the time of rendering (kept if the user is removed).
+  createdByName String?
+  createdAt     DateTime   @default(now())
+
+  @@index([importId])
+}

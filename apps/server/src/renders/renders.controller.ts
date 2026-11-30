@@ -1,0 +1,140 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  StreamableFile,
+  UploadedFiles,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import {
+  MAX_RENDER_FILE_BYTES,
+  MAX_VIDEO_FILE_BYTES,
+  renderSettingsSchema,
+  videoSettingsSchema,
+  type CurrentUser as CurrentUserData,
+  type RenderRecord,
+} from '@dreamstudio/shared';
+import type { ZodType } from 'zod';
+import { CurrentUser } from '../auth/decorators';
+import { RendersService } from './renders.service';
+
+const upload = (maxBytes: number) =>
+  FileFieldsInterceptor(
+    [
+      { name: 'file', maxCount: 1 },
+      { name: 'thumbnail', maxCount: 1 },
+    ],
+    { limits: { fileSize: maxBytes } },
+  );
+
+type RenderFiles = Partial<Record<'file' | 'thumbnail', Express.Multer.File[]>>;
+
+function parseSettings<T>(data: unknown, schema: ZodType<T>): T {
+  let json: unknown;
+  try {
+    json = JSON.parse(typeof data === 'string' ? data : '');
+  } catch {
+    throw new BadRequestException('Render settings are missing.');
+  }
+  const result = schema.safeParse(json);
+  if (!result.success) {
+    throw new BadRequestException(result.error.issues.map((issue) => issue.message).join(' '));
+  }
+  return result.data;
+}
+
+/**
+ * Photoreal images and walkthrough videos. They are made in the designer's browser; the server only stores them.
+ * Everyone in the company can see, add, and delete them.
+ */
+@Controller()
+export class RendersController {
+  constructor(private readonly renders: RendersService) {}
+
+  /** `GET /api/projects/:projectId/renders` — images of every version, newest first. */
+  @Get('projects/:projectId/renders')
+  list(
+    @CurrentUser() user: CurrentUserData,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ): Promise<RenderRecord[]> {
+    return this.renders.list(user.companyId, projectId);
+  }
+
+  /** `POST /api/imports/:importId/renders` — save an image (multipart: data, file, thumbnail). */
+  @Post('imports/:importId/renders')
+  @UseInterceptors(upload(MAX_RENDER_FILE_BYTES))
+  create(
+    @CurrentUser() user: CurrentUserData,
+    @Param('importId', ParseUUIDPipe) importId: string,
+    @Body('data') data: unknown,
+    @UploadedFiles() files: RenderFiles | undefined,
+  ): Promise<RenderRecord> {
+    return this.renders.createImage(
+      user,
+      importId,
+      parseSettings(data, renderSettingsSchema),
+      files?.file?.[0],
+      files?.thumbnail?.[0],
+    );
+  }
+
+  /** `POST /api/imports/:importId/videos` — save an MP4 (multipart: data, file, thumbnail). */
+  @Post('imports/:importId/videos')
+  @UseInterceptors(upload(MAX_VIDEO_FILE_BYTES))
+  createVideo(
+    @CurrentUser() user: CurrentUserData,
+    @Param('importId', ParseUUIDPipe) importId: string,
+    @Body('data') data: unknown,
+    @UploadedFiles() files: RenderFiles | undefined,
+  ): Promise<RenderRecord> {
+    return this.renders.createVideo(
+      user,
+      importId,
+      parseSettings(data, videoSettingsSchema),
+      files?.file?.[0],
+      files?.thumbnail?.[0],
+    );
+  }
+
+  /** `GET /api/renders/:id/file` — the image; `?download=1` saves it with a readable name. */
+  @Get('renders/:id/file')
+  async file(
+    @CurrentUser() user: CurrentUserData,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('download') download?: string,
+  ): Promise<StreamableFile> {
+    const file = await this.renders.open(user.companyId, id, 'file');
+    return new StreamableFile(file.stream, {
+      type: file.contentType,
+      length: file.size,
+      disposition: `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+    });
+  }
+
+  /** `GET /api/renders/:id/thumbnail` — small preview for the list. */
+  @Get('renders/:id/thumbnail')
+  async thumbnail(
+    @CurrentUser() user: CurrentUserData,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<StreamableFile> {
+    const file = await this.renders.open(user.companyId, id, 'thumbnail');
+    return new StreamableFile(file.stream, { type: file.contentType, length: file.size });
+  }
+
+  /** `DELETE /api/renders/:id` */
+  @Delete('renders/:id')
+  async remove(
+    @CurrentUser() user: CurrentUserData,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<{ deleted: true }> {
+    await this.renders.remove(user.companyId, id);
+    return { deleted: true };
+  }
+}

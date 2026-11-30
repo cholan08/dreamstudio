@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Generated Prisma client (created by `prisma generate`)
+apps/server/src/generated/
+build/
+.turbo/
+coverage/
+
+# Environment files (secrets) — only .env.example is committed
+.env
+.env.*
+!.env.example
+
+# Client sample files — confidential, never commit
+samples/
+dummy/
+
+# Local file storage of the server (uploaded designs + converted models) — confidential
+.data/
+
+# Personal Claude Code settings (approvals, permissions) — local to this computer
+.claude/settings.local.json
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

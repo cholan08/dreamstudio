@@ -1,0 +1,223 @@
+# Session Log
+
+Short record of each session: **what was created** and **important decisions**. Newest at the bottom.
+Current state and next steps: [STATUS.md](STATUS.md).
+
+---
+
+## Session 1 — 2026-11-27 to 2026-11-28
+
+**Created:** nothing in the project (planning only).
+
+**Decisions**
+
+- First product idea (AI photo editing app) — **replaced in Session 2**.
+- Kept for the final plan: TypeScript, PostgreSQL, monorepo, NestJS.
+
+---
+
+## Session 2 — 2026-11-29
+
+**Created**
+
+- `samples/cabinet-vision-kitchen-01/` — the client's first sample project (DAE, DXF, VOK), analysed
+
+**Decisions**
+
+- Product: a **web-based 3D presentation app** for the client's design company (their own replacement for Vortek Spaces).
+- Client's CAD software: **Cabinet Vision 2025**. Import format: **ZIP with DAE + images** (a VOK file is the same ZIP). DXF and DWG not supported.
+- Stack: React + Vite, Three.js + React Three Fiber, NestJS, PostgreSQL (Neon) + Prisma, Cloudflare R2 + Pages, Railway.
+- No VR for now. Our own material and model libraries, with licenses recorded.
+- AI features moved to Phase 2 (after v1).
+
+---
+
+## Session 3 — 2026-11-30
+
+**Created**
+
+- Project docs: `CLAUDE.md`, `README.md`, and `docs/` (PRODUCT, TECH-STACK, STATUS, SESSION-LOG, HOW-WE-BUILD)
+- **M0 monorepo**, running with `pnpm dev`:
+  - `apps/client` — React + Three.js, test 3D scene + server check
+  - `apps/server` — NestJS, `GET /api/health`
+  - `packages/shared` — shared types + validation
+  - `packages/importer` — empty, built in M1
+- Git repository (no commits yet); `.gitignore` keeps `samples/` and `.env` out
+- **M1 started** — Cabinet Vision import working end to end (local storage):
+  - `packages/importer` — Cabinet Vision ZIP / .vok → GLB (metres, one node per part, meshopt-compressed) + import report; command-line tool; 8 tests
+  - `apps/server` — `POST /api/imports`, `GET /api/imports/:id/report`, `GET /api/imports/:id/model.glb`; files in `apps/server/.data/`
+  - `apps/client` — import button, import report, 3D viewer with show/hide per part category
+  - `packages/shared` — import report schema shared by importer, server, and client
+  - Sample kitchen: 2 s, 871 visible parts, 5.50 × 2.72 × 5.00 m, 3.4 MB, valid glTF
+- Neon MCP server connected to Claude Code (`.mcp.json`, OAuth); safety rules in `CLAUDE.md`
+- Imports convert in a Node worker thread (`ImportConverterService`, max 2 at once, 5-minute limit) — server stays responsive
+- **Database:** Prisma 7 + Neon dev branch; first migration (`Company`, `Project`, `Import`); `prisma.config.ts` derives Neon's direct address for migrations
+- **Projects:** API (`GET/POST /api/projects`, `GET /api/projects/:id`, `POST /api/projects/:id/imports`) and client pages (projects list, project page with versions) using React Router + TanStack Query
+- **Login:** Better Auth (email + password, cookie sessions, admin plugin with roles admin / designer, public sign-up off); tables `user`, `session`, `account`, `verification`; global `AuthGuard` (`@Public`, `@AdminOnly`, `@CurrentUser`); `/api/setup` (first admin, once), `/api/users` (admins), `/api/me`; client pages Login, Setup, Users + top bar with sign-out
+
+**Decisions**
+
+- TypeScript 6 (the NestJS 12 build tool needs it).
+- "DreamStudio" is a working name only (already used by another company's product).
+- Import rules: hide drill holes / bores / dado grooves; fill face holes ≤ 50 mm; keep edge banding.
+- GLB keeps one node per part (needed for editing); meshopt compression.
+- Temporary in M1: local disk storage and import inside the request (R2 + worker later).
+- Develop locally; database = Neon **dev** branch (also during local development).
+- Worker threads instead of Redis + BullMQ. Login moved from M8 into M1. Private test deployment at the end of M1.
+- Re-imports become numbered versions; failed imports are kept with their error.
+- A user's company and role are written only by our server (not editable through Better Auth); admins create users, no public sign-up.
+- R2 storage and the test deployment are postponed to a separate **Hosting** step (before the client tests the app); development continues locally with M2.
+
+---
+
+## Session 4 — 2026-11-30
+
+**Created**
+
+- **M2 editor, first version** (`apps/client/src/features/editor/`): Orbit + Walk camera modes, click / Shift+click selection with blue highlight, part panel (type, size in mm), material picker (file materials, colour presets, custom colour, Matte / Satin / Gloss), "select all with this material", reset to original, undo / redo with shortcuts, toolbar with save status
+- Zustand editor store; automatic saving (`useSceneAutosave`) with save on version switch and a leave-page warning
+- `Scene` table (one per import version) + `GET/PUT /api/imports/:id/scene`; shared `sceneDataSchema` (versioned JSON)
+- Vitest in the client: tests for the editor store and 3D material logic (22 after M3 work)
+- Starter library: `apps/server/scripts/seed-ambientcg.mjs` (`seed:materials`) — 25 CC0 materials from the ambientCG API (wood, floors, marble, onyx, travertine, concrete, tiles, metal, fabric, plaster), source + licence recorded; re-running adds nothing
+- **M3 material library:** `Material` + `MaterialAlias` tables; `/api/materials` (list; admins add / edit / archive with colour, normal, roughness images; images served at `/api/materials/:id/maps/:kind`) and `/api/material-aliases` (remember / forget); client Materials page, Library section in the editor, remembered choices; real-size texture coordinates (UV set 1, metres) added in the browser
+
+**Decisions**
+
+- Editor choices are saved **per version**, keyed by Cabinet Vision node ID; carrying them to a new version waits for the part-ID test (M8).
+- Until the M3 library: materials from the imported file + plain colours with three finishes.
+- Selection shows as a tinted copy of the material (shared materials stay untouched).
+- Walk mode uses drag-to-look (no mouse capture), so clicking still selects parts.
+- Library is per company; materials are archived, never deleted (saved designs keep them).
+- Remembered choices match the **Cabinet Vision material name** (stable across projects), not its ID.
+- Real-size texture coordinates are computed in the browser (works for already imported designs; no importer change).
+
+---
+
+## Session 5 — 2026-11-30
+
+**Created**
+
+- **M4 lighting** (`apps/client/src/features/editor/`): `SceneLights` (environment presets, sun with shadows fitted to the room, ceiling downlights as spotlights, LED strips as area lights, drag arrows for the selected light), `LightingPanel` (environment, sun, shadows, exposure, add ceiling light / grid / LED strips under selected parts, per-light settings), `lighting.ts` (colour temperature, sun path, lumens → light strength, placement helpers)
+- Shared `lightingSchema` (in `SceneData`, optional → old scenes stay valid) + `DEFAULT_LIGHTING`
+- Editor store: undo / redo snapshots now hold materials **and** lighting; slider drags merge into one undo step; light selection; side panel switch
+- Seeder fix: re-running fills each group up to its target instead of adding more
+- Tests: 46 in total (lighting maths, placement, lighting undo)
+
+**Decisions**
+
+- Lights use real units (lumens, kelvin) for designers, converted with one scale factor to our relative scene brightness.
+- Only the sun casts shadows in the live view; exact lighting is the job of photoreal images (M6).
+- Lighting is saved per version together with the materials (same autosave).
+
+---
+
+## Session 6 — 2026-11-30
+
+**Created**
+
+- **M5 furniture library:** `FurnitureModel` table (migration `furniture`); `/api/furniture` (list; admins add / edit / archive with a GLB and a preview image; files served at `/api/furniture/:id/file` and `/thumbnail`); size measured from the GLB with glTF-Transform (meshopt files too); shared `furniture.ts` schemas
+- Starter set: `apps/server/scripts/seed-polyhaven.mjs` (`seed:furniture`) — 28 CC0 models from the Poly Haven API, glTF packed into one GLB, preview images, source + licence recorded; weathered / outdoor collections skipped; re-running adds nothing
+- Client **Furniture page** (browse, add, edit) + nav link
+- **Editor:** Furniture panel (search, categories, placed list, selected object settings), click-to-place (`placementPoint`), `PlacedFurniture` (each model loads on its own, shadows, selection box), move / turn handle with 15° snap, duplicate (Ctrl+D), remove (Delete), Esc cancels placing
+- Shared `placedObjectSchema`; `SceneData.furniture` (optional → old scenes stay valid); undo snapshots and autosave include furniture
+- Tests: 60 in total (placement maths, furniture undo / duplicate / selection)
+
+**Decisions**
+
+- Furniture models are GLB files in a per-company library; archived, never deleted.
+- Placed furniture is saved in the scene of the version, with the same undo and autosave as materials and lights.
+- Placing is click-based: on up-facing surfaces (floor, counter, table), otherwise on the floor in front of the clicked wall.
+- Selecting a part while the Furniture panel is open switches to the part's settings.
+
+---
+
+## Session 7 — 2026-11-30
+
+**Created**
+
+- **M6 photoreal images** (`apps/client/src/features/render/`): `PhotorealEngine` (three-gpu-pathtracer 0.0.28 on WebGPU + Open Image Denoise via `oidn-webgpu` 0.6.0; studio environment captured from the live renderer; temporary tangents), `RenderDialog` (view, size, shape, quality, file type, noise removal, watermark; progress with time left; download), `RendersPanel` ("Images" on the project page), output helpers (watermark, thumbnail, file names)
+- Denoiser network `apps/client/public/denoiser/rt_hdr_alb_nrm.tza` (Apache 2.0, licence next to it)
+- **Saved camera views:** `cameraViewSchema` + `SceneData.views`; Views menu in the toolbar; camera bridge (`cameraBridge.ts`) so the Render window reads the live camera and scene without three.js objects in the store; going to a view switches Orbit / Walk
+- Editor store: views in undo snapshots, camera requests, `rendering` flag (live view paused, light helpers and handles hidden, selection cleared)
+- Server: `Render` table (migration `renders`); `GET /api/projects/:id/renders`, `POST /api/imports/:id/renders` (image + thumbnail + settings), `GET /api/renders/:id/file` (`?download=1`), `/thumbnail`, `DELETE`; shared `renders.ts` (sizes, shapes, quality, settings)
+- Render window loaded on demand (own chunk); tests: 76 in total
+- After the first real image (correct but dark — a closed room lit only by 2 downlights): **Room light** (soft invisible panel under a visible ceiling, only in photoreal images, `ROOM_LIGHT_RADIANCE`) and **Auto brightness** (exposure raised up to ×16 while rendering, never lowered), both on by default; settings record them
+- Fix after the first browser try: own environment converter (`environmentCapture.ts`) — the path tracer library's WebGL converter needs a shader piece removed in Three.js 0.187
+
+**Decisions**
+
+- Photoreal images use **WebGPU** (path tracer + denoiser); the live view stays on WebGL2. Needs current Chrome / Edge. (Changes the earlier "WebGL2 everywhere" decision — to confirm with the developer.)
+- Denoiser: Open Image Denoise with albedo + normal guides, run after the last sample.
+- Images are rendered on the designer's computer, downloaded, and saved per version on the server.
+- Quality presets: Draft 64, Standard 256, High 1024 samples per pixel; sizes by short side (HD 1080, 2K 1440, 4K 2160).
+- Watermark = company name text from company data (logo later).
+
+---
+
+## Session 8 — 2026-11-30
+
+**Created**
+
+- Developer confirmed photoreal images work (M6), including room light and auto brightness.
+- **Company branding:** `Company` fields brandColor, logoKey, introText, outroText (migration `branding`); `GET/PUT /api/company` (admins edit; logo PNG / JPG / WebP, checked by its first bytes), `GET /api/company/logo`; client **Company** page (admins) with a live intro preview; watermark uses the logo when there is one
+- **M7 Quick videos** (`apps/client/src/features/video/`): `cameraPath.ts` (Catmull-Rom path through saved views, holds, eased; timeline with intro / outro cards and fades), `titleCard.ts` (brand colour, logo, texts), `QuickVideoRenderer` (second WebGL renderer, own studio light, frames into a 2D canvas, mediabunny 1.66.0 `CanvasSource` → MP4 H.264, preview at real speed, cancel), `VideoDialog` (views in order, seconds per move, size, shape, intro / outro / logo, preview, progress with time left, download)
+- Server: videos stored as `Render` type `VIDEO` (`POST /api/imports/:id/videos`, MP4 checked by its `ftyp` box, up to 300 MB); shared `videoSettingsSchema`, render records carry `type`
+- Shared dialog controls (`render/controls.tsx`); toolbar **Video** button; project list shows images and videos
+- Tests: 90 in total (camera path, timeline, title card, auto brightness)
+
+**Decisions**
+
+- Videos come in two looks: **Quick** (live view) now, **Photoreal** (path traced) next.
+- Camera path = saved views in order; branding settings built now with placeholders until the client's logo arrives.
+- MP4 via mediabunny (mp4-muxer is deprecated); H.264 at 30 frames per second.
+
+---
+
+## Session 9 — 2026-11-30
+
+**Created**
+
+- **M7 Photoreal videos:** video engine split into `VideoComposer` (timeline, cards, logo, preview, MP4) and room renderers — `QuickRoomRenderer` (WebGL) and `PhotorealRoomRenderer` (`photorealRoom.ts`: image engine per frame, frame quality Draft 16 / Standard 48 / High 128 samples, noise removal, room light, brightness from one test frame)
+- `PhotorealEngine.renderOnce` / `cancel` (one picture as a promise; cancel rejects it); auto brightness measures more often at low sample counts
+- Video window: Look Quick / Photoreal, frame quality, noise removal, room light, auto brightness, WebGPU check, time estimate; time left measured from recorded frames; late renderers from a closed run are thrown away
+- Shared `videoSettingsSchema`: optional photoreal fields (frame samples, denoise, room light, auto brightness, exposure)
+
+**Decisions**
+
+- Photoreal video keeps the same noise pattern and one exposure for all frames (no flicker / pumping).
+- The video preview always uses the quick look.
+
+---
+
+## Session 10 — 2026-11-30
+
+**Created**
+
+- **M8 re-import sync:** `packages/importer/src/sync.ts` — `readPartIndex` (part boxes + material names from a GLB), `matchParts` (same ID + size → same type + place + size → moved), `carryOverScene` (materials follow parts, file materials by name, lighting / furniture / views copied); 8 tests incl. a GLB round trip
+- Server: `ImportSyncService` — runs after every new version converts (from the newest earlier version with saved work; never fails the import) and `POST /api/imports/:id/carry-over` (manual copy); `Import.sync` column (migration `import_sync`); shared `importSyncSchema`, `carryOverRequestSchema`; import summaries carry `sync`
+- Client: "From earlier versions" panel (`SyncPanel`) — what carried over, and **Copy work** from another version (reloads the editor)
+- Checked end to end with the sample kitchen re-imported: all 2318 parts and every choice carried over; with every ID changed (simulated) all parts still matched by place
+- Tests: 98 in total
+
+**Decisions**
+
+- Sync does not wait for the client's ID test: place + size matching works either way.
+- File materials are matched by name between versions.
+
+---
+
+## Session 11 — 2026-11-30
+
+**Created**
+
+- Analysed the client's test files (`dummy/`, git-ignored): a Cabinet Vision **3D DXF** project and 9 supplier catalogues (Merino, Greenlam). Findings in STATUS.
+- **DXF import** (`packages/importer/src/dxf.ts`, `convertCabinetVisionDxf`): polyface meshes → parts, layers → materials and categories, units from the header or inches, placeholder vertices skipped; shared pipeline (node `part` override, material `label`); server accepts `.dxf` and converts it in the worker; 7 tests incl. the kitchen DXF (same placement as its .vok, valid GLB)
+- **Decor codes:** `Material.code` + `brand` (migration `material_code`); shared `extractDecorCodes`, `normalizeDecorCode`, `matchDecorCode`; editor store `combinedAliases` (remembered choices + code matches); part panel shows "Matched by decor code"; Materials page and library picker show / search code and brand
+- **Catalogue import:** Materials page → "Add many from a catalogue" (`BulkMaterialImport`, `parseDecorFileName`, `shrinkImage`)
+- Tests: 114 in total
+
+**Decisions**
+
+- Cabinet Vision 3D DXF is supported as a second import format (ZIP / .vok stays the best); DWG is not.
+- Decors are matched by supplier code found in material / layer names; remembered choices win.
+- Supplier decor images come as image files named by code (not extracted from PDF catalogues).
