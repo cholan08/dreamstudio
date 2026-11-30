@@ -154,7 +154,9 @@ async function convertDocument(
     else missing.push(fileName);
   }
   if (missing.length > 0) {
-    warnings.push(`${missing.length} texture image(s) were not found in the ZIP and show as grey.`);
+    warnings.push(
+      `${missing.length} texture image(s) were not included and show as grey. Upload the whole export folder (the .dae with its images folder) to get them.`,
+    );
   }
 
   const min = build.boundsMin;

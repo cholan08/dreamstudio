@@ -4,8 +4,11 @@ import { z } from 'zod';
 export const IMPORT_FILE_FIELD = 'file';
 
 /** File types the importer accepts: a Cabinet Vision export ZIP (a `.vok` file is the same ZIP). */
-/** ZIP / .vok = Cabinet Vision COLLADA + images (best); .dxf = Cabinet Vision 3D DXF (no textures). */
-export const ACCEPTED_IMPORT_EXTENSIONS = ['.zip', '.vok', '.dxf'] as const;
+/**
+ * ZIP / .vok = Cabinet Vision COLLADA + images (best; the client can also pick the export folder,
+ * which the browser zips); .dae = COLLADA alone (no textures); .dxf = Cabinet Vision 3D DXF.
+ */
+export const ACCEPTED_IMPORT_EXTENSIONS = ['.zip', '.vok', '.dae', '.dxf'] as const;
 
 const vec3Schema = z.tuple([z.number(), z.number(), z.number()]);
 

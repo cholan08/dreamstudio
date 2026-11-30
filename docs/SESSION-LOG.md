@@ -221,3 +221,16 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - Cabinet Vision 3D DXF is supported as a second import format (ZIP / .vok stays the best); DWG is not.
 - Decors are matched by supplier code found in material / layer names; remembered choices win.
 - Supplier decor images come as image files named by code (not extracted from PDF catalogues).
+
+---
+
+## Session 12 — 2026-11-30 (demo day)
+
+**Created**
+
+- First git commit `560212e` (snapshot before the client demo; client files, `.data/` and `.env` excluded)
+- **COLLADA folder upload:** "Choose export folder (COLLADA)" in the import panel — the browser zips the `.dae` + images (`exportFolder.ts`, fflate) and uploads it; server also accepts a loose `.dae` (worker format `dae`, textures grey with a clear warning); 3 tests; checked end to end with the sample kitchen (folder, loose `.dae`, `.vok`)
+
+**Decisions**
+
+- The client confirmed **COLLADA** as their standard export; it is the main import format (folder or ZIP, with textures).

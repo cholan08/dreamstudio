@@ -103,7 +103,7 @@ Run from the repo root:
 ## Rules
 
 - **Never copy Vortek Spaces**: no name, branding, UI design, code, file-format work, or assets. Build our own.
-- **Import formats** (all made by Cabinet Vision): a ZIP with the `.dae` + its `images/` folder, or a `.vok` (the same ZIP, from Cabinet Vision's Vortek export) — best, with textures; or a **3D DXF** (polyface meshes; materials only from layer names; no textures). DWG is not supported.
+- **Import formats** (all made by Cabinet Vision): **COLLADA** — the client's standard export — as the **export folder** (the browser packs the `.dae` + `images/` into a ZIP: `features/import/exportFolder.ts`), a ZIP of it, or a `.vok` (the same ZIP) — best, with textures; a loose `.dae` (textures grey, warned); or a **3D DXF** (materials only from layer names). DWG is not supported.
 - **Asset licensing**: every material and 3D model stores its source and license. Use only CC0 / commercial-use assets, or paid assets whose license allows use inside web apps.
 - **`samples/` and `apps/server/.data/` are confidential client data**: never commit them, upload them, or send them to any external service (including AI APIs).
 - **Secrets** (API keys, database URLs) live only in server-side `.env` files — never in client code, never in git. Commit only `.env.example`.

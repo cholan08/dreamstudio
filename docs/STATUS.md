@@ -60,6 +60,7 @@
   - **Room light** and **Auto brightness** (on by default) keep closed rooms from coming out dark.
 - **Company page (admins):** company name, **brand colour**, **logo** (PNG / JPG / WebP), intro line and outro line, with a live preview of the video intro. Images and videos put the logo in the corner (company name when there is no logo).
 - **Walkthrough videos (M7, Quick):** toolbar **Video** → choose saved views in order (at least two), seconds per move, size HD / 2K / 4K, shape wide / square / portrait, intro, outro, logo in the corner. **Preview** plays it in the window; **Make video** records every frame (30 per second) and saves an **MP4 (H.264)** — download it, and it is saved to the project's list.
+- **COLLADA (client's standard export):** "Choose export folder (COLLADA)" uploads the folder Cabinet Vision wrote (the `.dae` + `images/`): the browser packs it into a ZIP with all textures. A loose `.dae` is accepted too (textures grey, with a warning). Checked with the sample kitchen: folder 12 / 12 textures, same 2318 parts and size as the `.vok`.
 - **3D DXF import:** projects can be imported as a Cabinet Vision 3D DXF (in addition to ZIP / .vok). Parts come from the polyface meshes, materials from the layer names (e.g. `18mm - 6467 SF / 16mm MR / 6467 SF`); connectors (minifix, dowels) and "Ignore this plate" are hidden; hinges, banding, boards and walls are categories. No textures — decors come from the library by code. The gowtham DXF imports in about 2 s (1457 parts, 3.12 × 2.40 × 2.12 m).
 - **Decor codes:** library materials have a **decor code** and **brand**; a part whose Cabinet Vision material or DXF layer contains the code (e.g. "6467 SF") shows that material automatically ("Matched by decor code" in the part panel). Remembered choices still win.
 - **Catalogue import:** Materials page → **Add many from a catalogue**: pick many decor images; code and name come from the file names ("6467 SF - Walnut Natural.jpg"); brand, category, sheet size (1220 × 2440 mm), source and licence once for all; big images are shrunk to 2048 px; codes already in the library are skipped.
@@ -134,7 +135,7 @@
 - Light helpers (glowing discs / bars) are visible in the live view; they are hidden in photoreal images.
 - Imports uploaded before the database (in `apps/server/.data/imports/`) are not in any project — safe to delete.
 - Node 24.13 → `@nestjs/schematics` engine warning. Fix: update Node.
-- Git repository has **no commits yet**.
+- Git: first commit `560212e` (2026-11-30, before the client demo) on `main`, local only — no GitHub backup yet.
 
 ## Accounts
 

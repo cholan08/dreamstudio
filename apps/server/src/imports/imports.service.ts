@@ -52,7 +52,7 @@ export class ImportsService {
     const extension = path.extname(file.originalname).toLowerCase();
     if (!(ACCEPTED_IMPORT_EXTENSIONS as readonly string[]).includes(extension)) {
       throw new BadRequestException(
-        `"${file.originalname}" is not supported. Upload the Cabinet Vision export as .zip, .vok, or 3D .dxf.`,
+        `"${file.originalname}" is not supported. Upload the Cabinet Vision export as .zip, .vok, .dae, or 3D .dxf.`,
       );
     }
 
@@ -74,7 +74,10 @@ export class ImportsService {
       result = await this.converter.convert(
         file.buffer,
         { includeHiddenParts: INCLUDE_HIDDEN_PARTS },
-        { format: extension === '.dxf' ? 'dxf' : 'archive', fileName: file.originalname },
+        {
+          format: extension === '.dxf' ? 'dxf' : extension === '.dae' ? 'dae' : 'archive',
+          fileName: file.originalname,
+        },
       );
     } catch (error) {
       const message =
