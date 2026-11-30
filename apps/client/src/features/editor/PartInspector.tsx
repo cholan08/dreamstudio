@@ -125,7 +125,7 @@ export function PartInspector({ visibility }: { visibility: CategoryVisibility }
   const applyColor = (color: string) => assign(keys, { type: 'color', color, finish });
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-y-auto border-l border-neutral-200 bg-white p-4">
+    <aside className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-neutral-200 bg-white p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {parts.length === 1 ? (
@@ -292,7 +292,7 @@ export function PartInspector({ visibility }: { visibility: CategoryVisibility }
           <button
             type="button"
             onClick={() => applyColor(customColor)}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs text-neutral-700 hover:bg-neutral-50"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Use this colour
           </button>

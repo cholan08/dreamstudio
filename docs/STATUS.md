@@ -91,6 +91,12 @@
 3. **Client:** meaning of the category codes (`SL`, `FT`, `UB`, `TO`, `AS`, `RU`, `LU`, `DE`, `BT`, `BO`, `LF`, `RF`, `CT`, `S_DSLAB`, `S_DOOR`, `CHROME`).
 4. **Developer:** update Node.js to the latest 24.x; first git commit; keep learning Three.js.
 
+## UI redesign (branch `redesign`, Session 13)
+
+- Professional look: Inter font, icons, brand-coloured accent (from the Company page), new top bar (company logo / name, icon navigation, user avatar), split-screen sign-in, project cards with search, page headers and empty states on every library page, avatars and role badges on Users.
+- **Dark editor**: dark sidebar with tabs (Design · Parts · Media · Info), floating icon toolbar (Orbit, Walk, start view, Views, undo / redo, Lighting, Furniture), accent **Photoreal image** button, Video, save status; dark side panels and dialogs.
+- Checked with screenshots in headless Chrome (login, projects, materials, company, editor, lighting panel, photoreal dialog). Not merged into `main` yet — `main` keeps the demo version.
+
 ## Client files received (2026-11-30, in `dummy/` — git-ignored)
 
 - **Project `gowtham dxf.dxf`** (20 MB): a **DXF**, not the ZIP / .vok the importer reads. 1671 polyface meshes, no units in the header (sizes fit **inches**, Z up: about 3.1 × 2.1 × 2.4 m — a furniture unit, no room), no materials or textures. **Layer names carry the board build-up and decor codes**, e.g. `18mm - 6467 SF / 16mm MR / 6467 SF`, `27mm - 5375 TRC / 25mm MR / 5375 TRC`, banding `0.8 X 22mm - 3041`; hardware layers (minifix, dowels, Sensys hinge) and `Ignore_this_plate`.

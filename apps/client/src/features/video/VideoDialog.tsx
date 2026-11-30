@@ -411,8 +411,8 @@ export function VideoDialog({
   const busy = phase === 'preview' || phase === 'rendering';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+      <div className="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-pop">
         <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
           <h2 className="text-sm font-semibold text-neutral-900">Walkthrough video</h2>
           <button
@@ -484,7 +484,7 @@ export function VideoDialog({
                           event.target.value &&
                           update({ viewIds: [...form.viewIds, event.target.value] })
                         }
-                        className="w-full rounded-md border border-neutral-300 px-2 py-1 text-xs"
+                        className="h-8 w-full rounded-lg border border-neutral-300 bg-white px-2 text-xs shadow-sm focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
                       >
                         <option value="">Add a view…</option>
                         {unused.map((view) => (
@@ -620,7 +620,7 @@ export function VideoDialog({
                     type="button"
                     disabled={!canMake}
                     onClick={() => void make()}
-                    className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:bg-neutral-400"
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Make video
                   </button>
@@ -628,7 +628,7 @@ export function VideoDialog({
                     type="button"
                     disabled={!canMake}
                     onClick={() => void preview()}
-                    className="rounded-md border border-neutral-300 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 disabled:text-neutral-300"
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Preview
                   </button>
@@ -640,7 +640,7 @@ export function VideoDialog({
           {/* Frames are drawn here (preview and recording). */}
           <canvas
             ref={canvasRef}
-            className={`mx-auto block h-auto max-h-[62vh] w-full bg-neutral-900 object-contain ${
+            className={`mx-auto block h-auto max-h-[62vh] w-full rounded-lg bg-black object-contain ${
               busy ? '' : 'hidden'
             }`}
           />
@@ -650,7 +650,7 @@ export function VideoDialog({
               {phase === 'rendering' && (
                 <div className="h-2 overflow-hidden rounded-full bg-neutral-200">
                   <div
-                    className="h-full rounded-full bg-neutral-900"
+                    className="h-full rounded-full bg-accent"
                     style={{ width: `${Math.round(fraction * 100)}%` }}
                   />
                 </div>
@@ -709,21 +709,21 @@ export function VideoDialog({
                 <a
                   href={result.url}
                   download={result.fileName}
-                  className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Download MP4
                 </a>
                 <button
                   type="button"
                   onClick={() => setPhase('settings')}
-                  className="rounded-md border border-neutral-300 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   New video
                 </button>
                 <button
                   type="button"
                   onClick={close}
-                  className="rounded-md px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-100"
+                  className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
                 >
                   Close
                 </button>
@@ -737,7 +737,7 @@ export function VideoDialog({
               <button
                 type="button"
                 onClick={() => setPhase('settings')}
-                className="rounded-md border border-neutral-300 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Back
               </button>

@@ -149,7 +149,7 @@ export function BulkMaterialImport({
     setCommon((current) => ({ ...current, [key]: value }));
 
   return (
-    <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
+    <div className="space-y-5 rounded-xl border border-neutral-200 bg-white p-5 shadow-card">
       <div>
         <h2 className="text-sm font-semibold text-neutral-900">Add many from a catalogue</h2>
         <p className="text-xs text-neutral-500">
@@ -173,7 +173,7 @@ export function BulkMaterialImport({
           <select
             value={common.category}
             onChange={(e) => set('category', materialCategorySchema.parse(e.target.value))}
-            className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
+            className="mt-1.5 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm shadow-sm focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
           >
             {materialCategorySchema.options.map((category) => (
               <option key={category} value={category}>
@@ -276,7 +276,7 @@ export function BulkMaterialImport({
                         value={row.code}
                         disabled={running || row.status === 'done'}
                         onChange={(e) => setRow(row.key, { code: e.target.value })}
-                        className="w-full rounded border border-neutral-300 px-1.5 py-1"
+                        className="h-7 w-full rounded-md border border-neutral-300 bg-white px-1.5 focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
                       />
                     </td>
                     <td className="p-2">
@@ -284,7 +284,7 @@ export function BulkMaterialImport({
                         value={row.name}
                         disabled={running || row.status === 'done'}
                         onChange={(e) => setRow(row.key, { name: e.target.value })}
-                        className="w-full rounded border border-neutral-300 px-1.5 py-1"
+                        className="h-7 w-full rounded-md border border-neutral-300 bg-white px-1.5 focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
                       />
                     </td>
                     <td
@@ -309,7 +309,7 @@ export function BulkMaterialImport({
           type="button"
           disabled={running || toAdd.length === 0}
           onClick={() => void run()}
-          className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:bg-neutral-400"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {running ? 'Adding…' : `Add ${toAdd.length} material${toAdd.length === 1 ? '' : 's'}`}
         </button>
@@ -317,7 +317,7 @@ export function BulkMaterialImport({
           type="button"
           disabled={running}
           onClick={onDone}
-          className="rounded-md px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-100"
+          className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
         >
           Close
         </button>

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { API_PREFIX, healthResponseSchema } from '@dreamstudio/shared';
+import { cx } from './ui';
 
 type Status = 'checking' | 'connected' | 'offline';
 
-/** Calls `GET /api/health` and shows whether the server is reachable. */
+/** Calls `GET /api/health` and shows whether the server is reachable (a small dot). */
 export function ServerStatus() {
   const [status, setStatus] = useState<Status>('checking');
 
@@ -23,16 +24,19 @@ export function ServerStatus() {
     offline: 'Server not reachable',
   }[status];
 
-  const color = {
-    checking: 'bg-neutral-400',
-    connected: 'bg-green-500',
-    offline: 'bg-red-500',
-  }[status];
-
   return (
-    <div className="flex items-center gap-2 text-xs text-neutral-600">
-      <span className={`h-2.5 w-2.5 rounded-full ${color}`} />
-      {label}
+    <div className="flex items-center gap-2 text-xs text-neutral-500" title={label}>
+      <span
+        className={cx(
+          'h-2 w-2 rounded-full',
+          status === 'connected' && 'bg-emerald-500',
+          status === 'offline' && 'bg-red-500',
+          status === 'checking' && 'animate-pulse bg-neutral-400',
+        )}
+      />
+      <span className={cx('hidden xl:inline', status === 'offline' && 'inline text-red-600')}>
+        {label}
+      </span>
     </div>
   );
 }

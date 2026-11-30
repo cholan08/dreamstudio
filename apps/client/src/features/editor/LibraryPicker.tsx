@@ -49,7 +49,7 @@ export function LibraryPicker({ materials, currentKey, onPick }: LibraryPickerPr
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search materials"
-        className="w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs"
+        className="h-8 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs shadow-sm focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
       />
       {categories.length > 1 && (
         <div className="flex flex-wrap gap-1">
@@ -60,7 +60,7 @@ export function LibraryPicker({ materials, currentKey, onPick }: LibraryPickerPr
               onClick={() => setCategory(item)}
               className={`rounded-full px-2 py-0.5 text-xs ${
                 category === item
-                  ? 'bg-neutral-900 text-white'
+                  ? 'bg-accent text-accent-fg'
                   : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
               }`}
             >

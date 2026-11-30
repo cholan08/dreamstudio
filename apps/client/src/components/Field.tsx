@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes } from 'react';
+import { TextInput } from './ui';
 
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -10,11 +11,7 @@ export function Field({ label, id, ...input }: FieldProps) {
   return (
     <label htmlFor={inputId} className="block">
       <span className="text-xs font-medium text-neutral-700">{label}</span>
-      <input
-        id={inputId}
-        {...input}
-        className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-      />
+      <TextInput id={inputId} {...input} className="mt-1.5" />
     </label>
   );
 }

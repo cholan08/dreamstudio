@@ -20,7 +20,7 @@ export function ImportList({ imports, selectedId, onSelect }: ImportListProps) {
 
   return (
     <section>
-      <h2 className="text-sm font-semibold text-neutral-900">Versions</h2>
+      <h2 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">Versions</h2>
       <ul className="mt-2 space-y-1">
         {imports.map((item) => {
           const selected = item.id === selectedId;
@@ -31,14 +31,14 @@ export function ImportList({ imports, selectedId, onSelect }: ImportListProps) {
                 type="button"
                 disabled={!ready}
                 onClick={() => onSelect(item.id)}
-                className={`w-full rounded-md px-2 py-1.5 text-left text-xs ${
+                className={`w-full rounded-lg border px-2.5 py-2 text-left text-xs transition ${
                   selected
-                    ? 'bg-neutral-900 text-white'
-                    : 'hover:bg-neutral-100 disabled:hover:bg-transparent'
+                    ? 'border-accent bg-accent-soft text-neutral-900'
+                    : 'border-transparent hover:bg-neutral-100 disabled:hover:bg-transparent'
                 }`}
               >
                 <span className="font-medium">v{item.version}</span>
-                <span className={selected ? 'text-neutral-300' : 'text-neutral-500'}>
+                <span className={'text-neutral-500'}>
                   {' · '}
                   {formatDateTime(item.createdAt)}
                 </span>
@@ -46,9 +46,7 @@ export function ImportList({ imports, selectedId, onSelect }: ImportListProps) {
                 {item.status === 'PROCESSING' && (
                   <span className="text-neutral-500"> · converting…</span>
                 )}
-                <span
-                  className={`block truncate ${selected ? 'text-neutral-300' : 'text-neutral-400'}`}
-                >
+                <span className={`block truncate ${'text-neutral-400'}`}>
                   {item.error ?? item.fileName}
                 </span>
               </button>

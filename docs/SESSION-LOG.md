@@ -234,3 +234,20 @@ Current state and next steps: [STATUS.md](STATUS.md).
 **Decisions**
 
 - The client confirmed **COLLADA** as their standard export; it is the main import format (folder or ZIP, with textures).
+
+---
+
+## Session 13 — 2026-11-30 (demo day)
+
+**Created**
+
+- Branch `redesign` (from `main` at `62c2d6b`): full UI / UX redesign
+- Design foundation: Inter font, lucide icons, theme tokens in `index.css` (accent from the brand colour, card / pop shadows, focus rings, file pickers, slim scrollbars), `.theme-dark` scope for the editor, `lib/brandTheme.ts` (accent, readable text colour by contrast, lighter accent on dark), shared UI components (`components/ui.tsx`)
+- Screens: top bar, sign-in / setup, projects (cards, search, new project panel), materials, furniture, users, company, project editor (sidebar tabs, icon toolbar with container-query labels, dark panels and dialogs)
+- Tests: 120 in total
+
+**Decisions**
+
+- Dark editor, light pages; accent = the company's brand colour (blue until one is chosen).
+- Own small component set on Tailwind instead of adding shadcn/ui (fewer dependencies, same look everywhere).
+- Redesign stays on a branch until the developer approves it; `main` keeps the demo version.

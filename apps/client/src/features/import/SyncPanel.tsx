@@ -49,7 +49,9 @@ export function SyncPanel({
 
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-semibold text-neutral-900">From earlier versions</h2>
+      <h2 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
+        From earlier versions
+      </h2>
       {sync && (
         <div className="space-y-1 rounded-md bg-emerald-50 p-2 text-xs text-emerald-900">
           <p className="font-medium">Carried over from v{sync.fromVersion}</p>
@@ -91,7 +93,7 @@ export function SyncPanel({
               disabled={!from || !editorReady || unsaved || carryOver.isPending}
               onClick={copy}
               title={unsaved ? 'Wait until your changes are saved' : undefined}
-              className="rounded-md border border-neutral-300 px-2.5 py-1 text-xs text-neutral-700 hover:bg-neutral-50 disabled:text-neutral-300"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {carryOver.isPending ? 'Copying…' : 'Copy work'}
             </button>

@@ -20,7 +20,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const button =
-  'rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:text-neutral-300';
+  'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Right panel: pick models from the library to place, and adjust the selected one. */
 export function FurniturePanel() {
@@ -49,7 +49,7 @@ export function FurniturePanel() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-y-auto border-l border-neutral-200 bg-white p-4">
+    <aside className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-neutral-200 bg-white p-5">
       <div className="flex items-start justify-between">
         <h2 className="text-sm font-semibold text-neutral-900">Furniture</h2>
         <button
@@ -89,7 +89,7 @@ export function FurniturePanel() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search models"
-          className="w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs"
+          className="h-8 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs shadow-sm focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
         />
         <div className="flex flex-wrap gap-1">
           {(['ALL', ...usedCategories] as const).map((option) => (
@@ -99,7 +99,7 @@ export function FurniturePanel() {
               onClick={() => setCategory(option)}
               className={`rounded-full px-2 py-0.5 text-xs ${
                 category === option
-                  ? 'bg-neutral-900 text-white'
+                  ? 'bg-accent text-accent-fg'
                   : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
               }`}
             >
@@ -228,7 +228,7 @@ function SelectedObject({ object }: { object: PlacedObject }) {
                 `turn-${object.id}`,
               )
             }
-            className="w-16 rounded border border-neutral-300 px-1.5 py-1 text-xs"
+            className="h-7 w-16 rounded-md border border-neutral-300 bg-white px-1.5 text-xs focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
           />
           °
         </label>
@@ -248,7 +248,7 @@ function SelectedObject({ object }: { object: PlacedObject }) {
                 `height-${object.id}`,
               )
             }
-            className="w-20 rounded border border-neutral-300 px-1.5 py-1 text-xs"
+            className="h-7 w-20 rounded-md border border-neutral-300 bg-white px-1.5 text-xs focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
           />
           mm
         </span>

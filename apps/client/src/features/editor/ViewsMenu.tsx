@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Bookmark, ChevronDown } from 'lucide-react';
 import { MAX_CAMERA_VIEWS, type CameraView } from '@dreamstudio/shared';
+import { cx } from '../../components/ui';
 import { readCamera } from './cameraBridge';
 import { nextViewName } from './cameraViews';
 import { useEditorStore } from './editorStore';
@@ -47,19 +49,29 @@ export function ViewsMenu({ onGoToView }: { onGoToView: (view: CameraView) => vo
         type="button"
         title="Save camera positions for images and presentations"
         onClick={() => setOpen((value) => !value)}
-        className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-          open ? 'bg-neutral-900 text-white' : 'text-neutral-700 hover:bg-neutral-100'
-        }`}
+        className={cx(
+          'flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition',
+          open
+            ? 'bg-accent text-accent-fg shadow-sm'
+            : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900',
+        )}
       >
-        Views{views.length > 0 ? ` (${views.length})` : ''} ▾
+        <Bookmark size={16} strokeWidth={2} />
+        <span className="hidden @5xl:inline">Views</span>
+        {views.length > 0 && (
+          <span className="rounded-full bg-neutral-200/70 px-1.5 text-[10px] font-semibold text-neutral-700">
+            {views.length}
+          </span>
+        )}
+        <ChevronDown size={12} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-20 mt-1 w-64 space-y-2 rounded-lg border border-neutral-200 bg-white p-2 shadow-lg">
+        <div className="absolute top-full left-0 z-20 mt-2 w-72 space-y-2 rounded-xl border border-neutral-200 bg-white p-2 shadow-pop">
           <button
             type="button"
             disabled={views.length >= MAX_CAMERA_VIEWS}
             onClick={saveCurrent}
-            className="w-full rounded-md bg-neutral-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-neutral-700 disabled:bg-neutral-400"
+            className="w-full inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-accent px-2.5 text-xs font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Save current view
           </button>

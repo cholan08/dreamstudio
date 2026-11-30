@@ -77,7 +77,7 @@ function Toggle({
 }
 
 const button =
-  'rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:text-neutral-300';
+  'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50';
 
 const compass = (degrees: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(degrees / 45) % 8];
@@ -112,7 +112,7 @@ export function LightingPanel() {
     updateLighting((current) => ({ ...current, sun: { ...current.sun, ...patch } }), key);
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-y-auto border-l border-neutral-200 bg-white p-4">
+    <aside className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-neutral-200 bg-white p-5">
       <div className="flex items-start justify-between">
         <h2 className="text-sm font-semibold text-neutral-900">Lighting</h2>
         <button
@@ -272,7 +272,7 @@ export function LightingPanel() {
                   onClick={() => selectLight(light.id === selectedLightId ? null : light.id)}
                   className={`w-full rounded-md px-2 py-1.5 text-left text-xs ${
                     light.id === selectedLightId
-                      ? 'bg-neutral-900 text-white'
+                      ? 'bg-accent text-accent-fg'
                       : 'hover:bg-neutral-100'
                   }`}
                 >
@@ -396,7 +396,7 @@ function LightEditor({ light, onChange, onRemove }: LightEditorProps) {
               step={0.05}
               value={Number(light.position[axis].toFixed(3))}
               onChange={(event) => setPosition(axis as 0 | 1 | 2, Number(event.target.value))}
-              className="mt-1 w-full rounded-md border border-neutral-300 px-2 py-1 text-xs"
+              className="mt-1 h-8 w-full rounded-lg border border-neutral-300 bg-white px-2 text-xs shadow-sm focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
             />
           </label>
         ))}

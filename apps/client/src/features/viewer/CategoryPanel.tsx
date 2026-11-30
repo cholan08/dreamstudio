@@ -31,7 +31,7 @@ export function CategoryPanel({ categories, visibility, onChange, onReset }: Cat
   return (
     <section>
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-neutral-900">Parts</h2>
+        <h2 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">Parts</h2>
         <button
           type="button"
           onClick={onReset}

@@ -51,17 +51,17 @@ export function ImportPanel({ projectId, hasImports, onImported }: ImportPanelPr
   };
 
   const buttonClass = (primary: boolean) =>
-    `flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium ${
+    `flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
       busy
         ? 'cursor-wait bg-neutral-300 text-white'
         : primary
-          ? 'cursor-pointer bg-neutral-900 text-white hover:bg-neutral-700'
+          ? 'cursor-pointer bg-accent text-accent-fg shadow-sm hover:brightness-110'
           : 'cursor-pointer border border-neutral-300 text-neutral-700 hover:bg-neutral-50'
     }`;
 
   return (
     <section>
-      <h2 className="text-sm font-semibold text-neutral-900">
+      <h2 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
         {hasImports ? 'Import updated design' : 'Import design'}
       </h2>
       <p className="mt-1 text-xs text-neutral-500">

@@ -13,10 +13,11 @@ export const companyLogoUrl = (company: CompanySettings): string | null =>
   company.hasLogo ? apiUrl(`/company/logo?v=${encodeURIComponent(company.updatedAt)}`) : null;
 
 /** The signed-in user's company: name and branding. */
-export function useCompany() {
+export function useCompany(enabled = true) {
   return useQuery({
     queryKey: companyKey,
     queryFn: () => requestJson('/company', companySettingsSchema),
+    enabled,
   });
 }
 

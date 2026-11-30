@@ -310,8 +310,8 @@ export function RenderDialog({
   const elapsed = phase === 'rendering' ? (now - startedAt.current) / 1000 : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+      <div className="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-pop">
         <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
           <h2 className="text-sm font-semibold text-neutral-900">Photoreal image</h2>
           <button
@@ -331,7 +331,7 @@ export function RenderDialog({
                 <select
                   value={selectedView ? selectedView.id : 'current'}
                   onChange={(event) => set('viewId', event.target.value)}
-                  className="w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-sm"
+                  className="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-sm shadow-sm focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft"
                 >
                   <option value="current">Current view</option>
                   {views.map((view) => (
@@ -430,7 +430,7 @@ export function RenderDialog({
                   type="button"
                   disabled={support !== null}
                   onClick={() => void start()}
-                  className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:bg-neutral-400"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Render image
                 </button>
@@ -441,7 +441,7 @@ export function RenderDialog({
           {/* The engine draws into this canvas; it stays mounted for the next image. */}
           <canvas
             ref={canvasRef}
-            className={`mx-auto block h-auto max-h-[62vh] w-full bg-neutral-900 object-contain ${
+            className={`mx-auto block h-auto max-h-[62vh] w-full rounded-lg bg-black object-contain ${
               phase === 'rendering' ? '' : 'hidden'
             }`}
           />
@@ -486,21 +486,21 @@ export function RenderDialog({
                 <a
                   href={result.url}
                   download={result.fileName}
-                  className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Download
                 </a>
                 <button
                   type="button"
                   onClick={() => setPhase('settings')}
-                  className="rounded-md border border-neutral-300 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   New image
                 </button>
                 <button
                   type="button"
                   onClick={close}
-                  className="rounded-md px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-100"
+                  className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
                 >
                   Close
                 </button>
@@ -514,7 +514,7 @@ export function RenderDialog({
               <button
                 type="button"
                 onClick={() => setPhase('settings')}
-                className="rounded-md border border-neutral-300 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Back
               </button>
@@ -560,7 +560,7 @@ function RenderProgressBar({
     <div className="mt-3 space-y-2">
       <div className="h-2 overflow-hidden rounded-full bg-neutral-200">
         <div
-          className="h-full rounded-full bg-neutral-900 transition-[width]"
+          className="h-full rounded-full bg-accent transition-[width]"
           style={{ width: `${Math.round(fraction * 100)}%` }}
         />
       </div>

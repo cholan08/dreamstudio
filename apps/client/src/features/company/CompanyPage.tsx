@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Building2 } from 'lucide-react';
+import { Page, PageHeader, Spinner } from '../../components/ui';
 import {
   ACCEPTED_LOGO_TYPES,
   companySettingsInputSchema,
@@ -13,21 +15,18 @@ import { drawTitleCard } from '../video/titleCard';
 export function CompanyPage({ me }: { me: CurrentUser }) {
   const { data: company, isPending, error } = useCompany();
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-        <div>
-          <h1 className="text-xl font-semibold text-neutral-900">Company</h1>
-          <p className="text-sm text-neutral-500">
-            Branding used in photoreal images and videos: logo, colour, intro and outro.
-          </p>
-        </div>
-        {isPending && <p className="text-sm text-neutral-500">Loading…</p>}
-        {error && <p className="text-sm text-red-600">{error.message}</p>}
-        {company && (
-          <CompanyForm key={company.updatedAt} company={company} canEdit={me.role === 'admin'} />
-        )}
-      </div>
-    </div>
+    <Page>
+      <PageHeader
+        icon={Building2}
+        title="Company"
+        description="Your brand in the app, photoreal images and videos: logo, colour, intro and outro"
+      />
+      {isPending && <Spinner label="Loading…" />}
+      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {company && (
+        <CompanyForm key={company.updatedAt} company={company} canEdit={me.role === 'admin'} />
+      )}
+    </Page>
   );
 }
 
@@ -96,7 +95,10 @@ function CompanyForm({ company, canEdit }: { company: CompanySettings; canEdit: 
   const savedLogo = companyLogoUrl(company);
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
+    <form
+      onSubmit={submit}
+      className="space-y-5 rounded-xl border border-neutral-200 bg-white p-5 shadow-card"
+    >
       <fieldset disabled={!canEdit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
           <Field
@@ -106,7 +108,7 @@ function CompanyForm({ company, canEdit }: { company: CompanySettings; canEdit: 
             onChange={(e) => set('name', e.target.value)}
           />
           <label className="block">
-            <span className="text-xs font-medium text-neutral-700">Brand colour</span>
+            <span className="block text-xs font-medium text-neutral-700">Brand colour</span>
             <input
               type="color"
               value={form.brandColor}
@@ -189,7 +191,7 @@ function CompanyForm({ company, canEdit }: { company: CompanySettings; canEdit: 
           <button
             type="submit"
             disabled={save.isPending}
-            className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:bg-neutral-400"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {save.isPending ? 'Saving…' : 'Save'}
           </button>

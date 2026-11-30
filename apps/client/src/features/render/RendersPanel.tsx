@@ -16,16 +16,24 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
 });
 
 /** The project's photoreal images and videos (all versions): open, download, delete. */
-export function RendersPanel({ projectId }: { projectId: string }) {
+export function RendersPanel({ projectId, showEmpty }: { projectId: string; showEmpty?: boolean }) {
   const { data: renders, error } = useRenders(projectId);
   const remove = useDeleteRender(projectId);
 
   if (error) return <p className="text-xs text-red-600">{error.message}</p>;
-  if (!renders || renders.length === 0) return null;
+  if (!renders) return null;
+  if (renders.length === 0) {
+    return showEmpty ? (
+      <p className="text-xs text-neutral-500">
+        No images or videos yet. Use <strong>Photoreal image</strong> or <strong>Video</strong> in
+        the toolbar — results are kept here.
+      </p>
+    ) : null;
+  }
 
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-semibold text-neutral-900">
+      <h2 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
         Images and videos ({renders.length})
       </h2>
       <div className="grid grid-cols-2 gap-2">

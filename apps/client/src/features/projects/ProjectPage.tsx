@@ -1,5 +1,16 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import {
+  ArrowLeft,
+  Box,
+  Boxes,
+  FileUp,
+  Images,
+  Info,
+  Loader2,
+  type LucideIcon,
+} from 'lucide-react';
+import { cx } from '../../components/ui';
 import type { CameraView } from '@dreamstudio/shared';
 import { useFurniture } from '../../api/furniture';
 import { useAliases, useMaterials } from '../../api/materials';
@@ -21,6 +32,14 @@ import { ImportSummary } from '../import/ImportSummary';
 import { SyncPanel } from '../import/SyncPanel';
 import { CategoryPanel } from '../viewer/CategoryPanel';
 import { defaultVisibility, type CategoryVisibility } from '../viewer/categories';
+
+type SideTab = 'design' | 'parts' | 'media' | 'info';
+const SIDE_TABS: { id: SideTab; label: string; icon: LucideIcon }[] = [
+  { id: 'design', label: 'Design', icon: FileUp },
+  { id: 'parts', label: 'Parts', icon: Boxes },
+  { id: 'media', label: 'Media', icon: Images },
+  { id: 'info', label: 'Info', icon: Info },
+];
 
 // Loaded when first opened: the photoreal renderer (WebGPU, path tracer) is large.
 const VideoDialog = lazy(() =>
@@ -95,6 +114,7 @@ export function ProjectPage() {
   const { status: saveStatus, retry: retrySave } = useSceneAutosave();
   useEditorShortcuts();
   const [resetToken, setResetToken] = useState(0);
+  const [sideTab, setSideTab] = useState<SideTab>('design');
 
   const changeMode = (mode: CameraMode) => {
     setMode(mode);
@@ -126,48 +146,96 @@ export function ProjectPage() {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-r border-neutral-200 bg-white p-4">
-        <div>
-          <Link to="/" className="text-xs text-neutral-500 hover:text-neutral-900">
-            ← Projects
+      <aside className="flex w-80 shrink-0 flex-col border-r border-neutral-200 bg-white">
+        <div className="border-b border-neutral-200 px-4 pt-3 pb-3">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-neutral-900"
+          >
+            <ArrowLeft size={13} />
+            Projects
           </Link>
-          <h1 className="mt-1 text-lg font-semibold text-neutral-900">{project.name}</h1>
-          {project.customerName && (
-            <p className="text-sm text-neutral-500">{project.customerName}</p>
-          )}
+          <h1
+            className="mt-1.5 truncate text-base font-semibold text-neutral-900"
+            title={project.name}
+          >
+            {project.name}
+          </h1>
+          <p className="truncate text-xs text-neutral-500">
+            {project.customerName ?? 'No customer'}
+            {selected && ` · v${selected.version}`}
+          </p>
         </div>
 
-        <ImportPanel
-          projectId={project.id}
-          hasImports={project.imports.length > 0}
-          onImported={(result) => selectImport(result.id)}
-        />
-        <ImportList
-          imports={project.imports}
-          selectedId={selected?.id ?? null}
-          onSelect={selectImport}
-        />
+        <div className="grid grid-cols-4 gap-1 border-b border-neutral-200 p-2">
+          {SIDE_TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSideTab(id)}
+              className={cx(
+                'flex flex-col items-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition',
+                sideTab === id
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900',
+              )}
+            >
+              <Icon size={16} />
+              {label}
+            </button>
+          ))}
+        </div>
 
-        {selected?.report && (
-          <>
-            <CategoryPanel
-              categories={selected.report.categories}
-              visibility={visibility}
-              onChange={setVisibility}
-              onReset={() => selected.report && setVisibility(defaultVisibility(selected.report))}
-            />
-            <SyncPanel projectId={project.id} imports={project.imports} selected={selected} />
-            <ImportSummary report={selected.report} />
-          </>
-        )}
-
-        <RendersPanel projectId={project.id} />
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+          {sideTab === 'design' && (
+            <>
+              <ImportPanel
+                projectId={project.id}
+                hasImports={project.imports.length > 0}
+                onImported={(result) => selectImport(result.id)}
+              />
+              <ImportList
+                imports={project.imports}
+                selectedId={selected?.id ?? null}
+                onSelect={selectImport}
+              />
+            </>
+          )}
+          {sideTab === 'parts' &&
+            (selected?.report ? (
+              <CategoryPanel
+                categories={selected.report.categories}
+                visibility={visibility}
+                onChange={setVisibility}
+                onReset={() => selected.report && setVisibility(defaultVisibility(selected.report))}
+              />
+            ) : (
+              <p className="text-xs text-neutral-500">Import a design to see its parts.</p>
+            ))}
+          {sideTab === 'media' && <RendersPanel projectId={project.id} showEmpty />}
+          {sideTab === 'info' &&
+            (selected?.report ? (
+              <>
+                <SyncPanel projectId={project.id} imports={project.imports} selected={selected} />
+                <ImportSummary report={selected.report} />
+              </>
+            ) : (
+              <p className="text-xs text-neutral-500">Import a design to see its details.</p>
+            ))}
+        </div>
       </aside>
 
-      <main className="relative min-w-0 flex-1">
+      <main className="@container relative min-w-0 flex-1">
         {!selected && (
-          <div className="flex h-full items-center justify-center p-6 text-center text-sm text-neutral-500">
-            Import a Cabinet Vision file to see the design here.
+          <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-500">
+              <Box size={30} strokeWidth={1.5} />
+            </span>
+            <p className="mt-4 text-base font-medium text-neutral-900">No design yet</p>
+            <p className="mt-1 max-w-sm text-sm text-neutral-500">
+              Import the Cabinet Vision COLLADA export (Design tab on the left) to see the room in
+              3D.
+            </p>
           </div>
         )}
         {selected && scene.error && (
@@ -176,8 +244,9 @@ export function ProjectPage() {
           </div>
         )}
         {selected && !scene.error && !editorReady && (
-          <div className="flex h-full items-center justify-center p-6 text-sm text-neutral-500">
-            Loading…
+          <div className="flex h-full items-center justify-center gap-2 p-6 text-sm text-neutral-500">
+            <Loader2 size={16} className="animate-spin" />
+            Loading the design…
           </div>
         )}
         {selected && editorReady && (
