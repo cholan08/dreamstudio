@@ -7,6 +7,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { API_PREFIX } from '@dreamstudio/shared';
 import { AppModule } from './app.module';
 import { AuthService } from './auth/auth.service';
+import { clientOrigins } from './common/client-origins';
 
 /**
  * Hosting: the server also serves the built client (apps/client/dist), so app and API share
@@ -48,7 +49,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
 
   app.enableCors({
-    origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
+    origin: clientOrigins(),
     credentials: true,
   });
 

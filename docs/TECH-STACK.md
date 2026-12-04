@@ -142,12 +142,12 @@ Better graphics chips make photoreal images and videos faster. Any modern comput
 ### Railway setup (client testing, Session 14)
 
 - Project **dreamstudio** → service **dreamstudio**, environment `production`, region **Southeast Asia (Singapore)** — next to Neon (`ap-southeast-1`).
-- Address: **https://dreamstudio-production.up.railway.app** (domain → port 8080).
+- Address: **https://dreamstudio.xenoware.in** (custom domain; DNS at Cloudflare: CNAME `dreamstudio` → Railway, **DNS only / grey cloud** — Cloudflare's proxy limits uploads to 100 MB, imports allow 300 MB; TXT `_railway-verify.dreamstudio` for verification). Also https://dreamstudio-production.up.railway.app. Both → port 8080.
 - Source: GitHub `cholan08/dreamstudio`, branch **`railway-hosting`** (switch to `main` after merging). Every push deploys.
 - Builder: Railpack (pnpm from `packageManager`, Node from `RAILPACK_NODE_VERSION=24`).
 - Settings (in the Railway dashboard, not in a `railway.json` — that file is deprecated): build `pnpm run build`; pre-deploy `pnpm --filter @dreamstudio/server db:deploy` (migrations); start `node apps/server/dist/main.js`; health check `/api/health`; restart on failure (5 tries).
 - Volume **dreamstudio-volume** mounted at `/data` (`STORAGE_DIR=/data`).
-- Variables: `PORT=8080`, `SERVE_CLIENT=true`, `STORAGE_DIR=/data`, `CLIENT_ORIGIN` and `BETTER_AUTH_URL` = the Railway address, `RAILPACK_NODE_VERSION=24`. Secrets set by the developer only: `DATABASE_URL` (Neon **staging** branch, pooled), `BETTER_AUTH_SECRET`.
+- Variables: `PORT=8080`, `SERVE_CLIENT=true`, `STORAGE_DIR=/data`, `BETTER_AUTH_URL=https://dreamstudio.xenoware.in`, `CLIENT_ORIGIN` = both addresses (comma-separated), `RAILPACK_NODE_VERSION=24`. Secrets set by the developer only: `DATABASE_URL` (Neon **staging** branch, pooled), `BETTER_AUTH_SECRET`.
 - `SERVE_CLIENT=true`: the server serves `apps/client/dist` (hashed `assets/` cached for a year, `index.html` for page addresses, `/api` and missing files → 404).
 
 ## 9. AI — Phase 2
