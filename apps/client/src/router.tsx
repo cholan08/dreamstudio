@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react';
 import { createBrowserRouter, Link } from 'react-router';
 import { AppLayout, useCurrentUser } from './components/AppLayout';
 import { LoginPage } from './features/auth/LoginPage';
@@ -36,7 +37,10 @@ function FurnitureRoute() {
   return <FurniturePage me={useCurrentUser()} />;
 }
 
-export const router = createBrowserRouter([
+// Wrapped so Sentry names page loads by route pattern (runs after Sentry.init in instrument.ts).
+const sentryCreateBrowserRouter = Sentry.wrapCreateBrowserRouter(createBrowserRouter);
+
+export const router = sentryCreateBrowserRouter([
   // Open to everyone
   { path: '/login', element: <LoginPage /> },
   { path: '/setup', element: <SetupPage /> },

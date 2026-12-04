@@ -78,6 +78,7 @@
   4. Open https://dreamstudio.xenoware.in (or the Railway address) → setup page (company + first admin).
   5. Starter materials / furniture: run the seed scripts once on Railway (`railway ssh`, then in `apps/server`: `node scripts/seed-ambientcg.mjs`, `node scripts/seed-polyhaven.mjs`) — or add the client's own.
   6. When happy: merge `railway-hosting` into `main` and switch the Railway branch to `main`.
+  - **Sentry (Session 14):** code on branch `feat/sentry` (PR). Developer: create a Sentry **organization token** (Sentry → Settings → Auth Tokens) and add it in Railway as `SENTRY_AUTH_TOKEN` (source maps); merge the PR; deploy. `SENTRY_DSN` / `VITE_SENTRY_DSN` are already set in Railway. Verified locally: server and browser test errors arrived in Sentry with readable stack traces.
   - Note: some networks (e.g. the developer's current one) block outgoing port 5432, so the **local** server cannot reach Neon (sign-in / setup give 500, `/api/health` works). Use another network, or the Railway address.
   - Later: gzip responses (JS bundle ≈ 3 MB, ≈ 0.9 MB gzipped), R2 or a Railway Bucket for files, Cloudflare Pages + custom domain.
 
