@@ -29,6 +29,7 @@ _Approved 2026-11-30. Product scope lives in [PRODUCT.md](PRODUCT.md)._
 | Database         | **PostgreSQL (Neon) + Prisma**                                                 | Relational data, safe transactions, typed queries                                                                    |
 | File storage     | **Railway Volume** for client testing → **Cloudflare R2** later                | ZIPs, GLBs, textures, images, videos; R2 has no download fees                                                        |
 | Auth             | **Better Auth**                                                                | Company accounts and roles; users stored in our own database                                                         |
+| Monitoring       | **Sentry** (errors + 10 % traces; server and browser)                          | Errors from real users with readable stack traces; privacy-first settings (below)                                    |
 | Hosting          | **Railway Hobby** (server + built client, Singapore), **Neon** (DB)            | Managed; one address for app + API. Cloudflare Pages for the client later (custom domains)                           |
 
 ## 3. Architecture
@@ -148,7 +149,16 @@ Better graphics chips make photoreal images and videos faster. Any modern comput
 - Settings (in the Railway dashboard, not in a `railway.json` — that file is deprecated): build `pnpm run build`; pre-deploy `pnpm --filter @dreamstudio/server db:deploy` (migrations); start `node apps/server/dist/main.js`; health check `/api/health`; restart on failure (5 tries).
 - Volume **dreamstudio-volume** mounted at `/data` (`STORAGE_DIR=/data`).
 - Variables: `PORT=8080`, `SERVE_CLIENT=true`, `STORAGE_DIR=/data`, `BETTER_AUTH_URL=https://dreamstudio.xenoware.in`, `CLIENT_ORIGIN` = both addresses (comma-separated), `RAILPACK_NODE_VERSION=24`. Secrets set by the developer only: `DATABASE_URL` (Neon **staging** branch, pooled), `BETTER_AUTH_SECRET`.
+- Sentry: `SENTRY_DSN` (server) and `VITE_SENTRY_DSN` (browser, read at build time) — public keys; `SENTRY_AUTH_TOKEN` (secret, set by the developer) lets the build upload browser source maps.
 - `SERVE_CLIENT=true`: the server serves `apps/client/dist` (hashed `assets/` cached for a year, `index.html` for page addresses, `/api` and missing files → 404).
+
+### Sentry (error monitoring, Session 14)
+
+- Organization `xenoware` (EU data region), projects **dreamstudio-server** (NestJS) and **dreamstudio-frontend** (React).
+- Server: `apps/server/src/instrument.ts` (imported first in `main.ts`), `SentryModule` + `SentryGlobalFilter` in `AppModule` (HttpExceptions such as 401 / 404 are not reported). Source maps on (`process.setSourceMapsEnabled`), so stack traces show TypeScript lines.
+- Browser: `apps/client/src/instrument.ts` (imported first in `main.tsx`), React Router tracing (`wrapCreateBrowserRouter`), React 19 error hooks on `createRoot`. `@sentry/bundler-plugins` uploads hidden source maps during the Railway build and deletes them from the output.
+- Off unless the DSN variable is set. Environment = Railway environment name / `production`; release = `RAILWAY_GIT_COMMIT_SHA` (same for both). Traces: 10 % in production, 100 % locally.
+- **Privacy:** `dataCollection` turns off user info / IP, cookies, headers, request and response bodies, URL query values, database query data and local variables. **No Session Replay** (it would record the client's designs and names).
 
 ## 9. AI — Phase 2
 
@@ -234,3 +244,4 @@ Not part of v1. Planned integrations:
 | Files stay out of the database                                                                                                                             | Neon `bytea`                                                   | Big files would load fully into server memory; database storage costs more; backups and branches grow                                                                      |
 | Railway region Singapore                                                                                                                                   | US West (default)                                              | Next to the Neon database (`ap-southeast-1`)                                                                                                                               |
 | Railway settings in the dashboard                                                                                                                          | `railway.json`                                                 | Railway's config-as-code file is deprecated (works until 2027-01-01)                                                                                                       |
+| Sentry for errors, privacy-first (`dataCollection` off for user / request / database / variables), no Session Replay (Session 14)                          | Default Sentry settings; no monitoring                         | Real users' errors with readable traces; client designs, customer and file names must not leave the app                                                                    |

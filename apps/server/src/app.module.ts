@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
 import { AuthModule } from './auth/auth.module';
 import { CompanyModule } from './company/company.module';
 import { FurnitureModule } from './furniture/furniture.module';
@@ -14,6 +16,8 @@ import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
+    // Sentry (does nothing when SENTRY_DSN is not set — see instrument.ts).
+    SentryModule.forRoot(),
     PrismaModule,
     AuthModule,
     HealthModule,
@@ -27,5 +31,8 @@ import { UsersModule } from './users/users.module';
     RendersModule,
     CompanyModule,
   ],
+  // Reports unexpected errors to Sentry. HttpExceptions (401, 404, validation…) are normal
+  // responses and are not reported.
+  providers: [{ provide: APP_FILTER, useClass: SentryGlobalFilter }],
 })
 export class AppModule {}

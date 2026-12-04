@@ -267,3 +267,11 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - Files on a Railway Volume for now; R2 (or a Railway Bucket) later. Files do not go into Neon.
 - Railway region Singapore (next to Neon); settings in the dashboard (`railway.json` is deprecated).
 - Database for testing: a separate Neon `staging` branch; secrets are set by the developer in Railway.
+- Custom domain **dreamstudio.xenoware.in** (Cloudflare DNS, DNS only); `CLIENT_ORIGIN` accepts several addresses
+- Better Auth reads the client IP from `X-Real-IP` (Railway proxy) — before, all visitors shared one sign-in rate limit
+- **Sentry:** projects `dreamstudio-server` + `dreamstudio-frontend` (org `xenoware`, EU); `instrument.ts` in server and client, global filter, React Router tracing, React 19 error hooks, source maps (server: Node source maps; client: Vite plugin, hidden + deleted); test errors from both apps confirmed in Sentry
+
+**Decisions (continued)**
+
+- Sentry with privacy-first settings: no user / IP, cookies, headers, bodies, query values, database data or local variables; no Session Replay. Traces 10 % in production.
+- Neon: production uses its own empty database; local development uses a separate branch (copy of the test data).

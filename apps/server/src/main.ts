@@ -1,3 +1,5 @@
+// Sentry first: it must load before any other module to instrument it.
+import './instrument';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { NestFactory } from '@nestjs/core';
