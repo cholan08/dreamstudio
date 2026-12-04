@@ -1,25 +1,25 @@
 # Project Status
 
-**Last updated:** 2026-11-30 (Session 11)
+**Last updated:** 2026-12-04 (Session 14)
 
 ## Where we are
 
 **Phase:** v1 development (local) · **Built, waiting for the developer's check:** M2 Editor · M3 Materials · M4 Lighting · M5 Furniture · M7 Videos
 
-| Milestone                 | Status                                                                                                                                                                          |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Planning                  | Done                                                                                                                                                                            |
-| M0 — Setup + learning     | Code setup done; Three.js learning continues                                                                                                                                    |
-| M1 — Import               | **Done locally** — import, projects, versions, login. R2 + deployment moved to Hosting                                                                                          |
-| **M2 — Editor**           | **In progress** — first version built (camera modes, select, materials, undo, autosave); developer to try it                                                                    |
-| **M3 — Materials**        | **Built** — library, Materials page, library in the editor, remembered choices, 25 starter CC0 materials. Client's real materials to add later                                  |
-| **M4 — Lighting**         | **Built** — environment presets, sun with shadows, ceiling lights, LED strips, exposure; brightness levels need tuning by eye                                                   |
-| **M5 — Furniture**        | **Built** — model library (Furniture page), 28 starter CC0 models, place by clicking, move / turn, duplicate, remove, saved per version                                         |
-| **M6 — Photoreal images** | **Works** (developer checked) — saved views, path tracer + denoiser (WebGPU), HD / 2K / 4K, room light, auto brightness, watermark, images saved per project                    |
-| **M7 — Videos**           | **Built** — camera path through saved views, preview, MP4 (H.264), intro / outro, logo; **Quick** (live view) and **Photoreal** (path traced) looks; Company settings page      |
-| **M8 — Sync + launch**    | **Re-import sync built** (materials matched part by part by ID or place + size; lighting, furniture, views copied; report; manual copy). Launch part = Hosting + client testing |
-| Hosting                   | Postponed — Cloudflare R2 + online deployment, before the client tests it                                                                                                       |
-| Phase 2 — AI features     | After v1                                                                                                                                                                        |
+| Milestone                 | Status                                                                                                                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planning                  | Done                                                                                                                                                                                                                             |
+| M0 — Setup + learning     | Code setup done; Three.js learning continues                                                                                                                                                                                     |
+| M1 — Import               | **Done locally** — import, projects, versions, login. R2 + deployment moved to Hosting                                                                                                                                           |
+| **M2 — Editor**           | **In progress** — first version built (camera modes, select, materials, undo, autosave); developer to try it                                                                                                                     |
+| **M3 — Materials**        | **Built** — library, Materials page, library in the editor, remembered choices, 25 starter CC0 materials. Client's real materials to add later                                                                                   |
+| **M4 — Lighting**         | **Built** — environment presets, sun with shadows, ceiling lights, LED strips, exposure; brightness levels need tuning by eye                                                                                                    |
+| **M5 — Furniture**        | **Built** — model library (Furniture page), 28 starter CC0 models, place by clicking, move / turn, duplicate, remove, saved per version                                                                                          |
+| **M6 — Photoreal images** | **Works** (developer checked) — saved views, path tracer + denoiser (WebGPU), HD / 2K / 4K, room light, auto brightness, watermark, images saved per project                                                                     |
+| **M7 — Videos**           | **Built** — camera path through saved views, preview, MP4 (H.264), intro / outro, logo; **Quick** (live view) and **Photoreal** (path traced) looks; Company settings page                                                       |
+| **M8 — Sync + launch**    | **Re-import sync built** (materials matched part by part by ID or place + size; lighting, furniture, views copied; report; manual copy). Launch part = Hosting + client testing                                                  |
+| **Hosting**               | **In progress** — Railway project `dreamstudio` (Singapore, https://dreamstudio.xenoware.in) builds from branch `railway-hosting`; server also serves the client; files on a Railway Volume. Waiting for the developer's secrets |
+| Phase 2 — AI features     | After v1                                                                                                                                                                                                                         |
 
 ## What works today
 
@@ -70,6 +70,16 @@
 - `pnpm build`, `pnpm typecheck`, and `pnpm test` (74 tests: 8 importer incl. sample kitchen + glTF validator, 66 client) pass.
 
 ## Next steps (in order)
+
+- **Hosting (Session 14) — developer:**
+  1. Neon: create a branch `staging` (schema only if offered); copy its **pooled** connection string.
+  2. Railway → project `dreamstudio` → service → Variables: add `DATABASE_URL` (staging) and `BETTER_AUTH_SECRET` (new random, 32+ characters). Railway redeploys; migrations run before start.
+  3. Cloudflare DNS for `xenoware.in` (DNS only / grey cloud): CNAME `dreamstudio` → `lplebn51.up.railway.app`; TXT `_railway-verify.dreamstudio` → the value shown in Railway (service → Settings → Networking). Delete the old `euc` CNAME.
+  4. Open https://dreamstudio.xenoware.in (or the Railway address) → setup page (company + first admin).
+  5. Starter materials / furniture: run the seed scripts once on Railway (`railway ssh`, then in `apps/server`: `node scripts/seed-ambientcg.mjs`, `node scripts/seed-polyhaven.mjs`) — or add the client's own.
+  6. When happy: merge `railway-hosting` into `main` and switch the Railway branch to `main`.
+  - Note: some networks (e.g. the developer's current one) block outgoing port 5432, so the **local** server cannot reach Neon (sign-in / setup give 500, `/api/health` works). Use another network, or the Railway address.
+  - Later: gzip responses (JS bundle ≈ 3 MB, ≈ 0.9 MB gzipped), R2 or a Railway Bucket for files, Cloudflare Pages + custom domain.
 
 0. **Developer:** restart `pnpm dev` (new packages), then try M2–M6 in **Chrome or Edge**. Report what looks or feels wrong — especially **light brightness** (`LUMEN_SCALE` in `apps/client/src/features/editor/lighting.ts`), furniture placing, and **photoreal images**: does the first image finish, how long does HD / Standard take, does it look like the live view (brightness, colours, textures)?
    - **Try M7:** fill in the Company page (any logo for now), save 2–3 views, then toolbar **Video** → Preview → Make video (HD). Check: smooth movement, intro / outro, file plays in Windows and on a phone.

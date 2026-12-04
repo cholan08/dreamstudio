@@ -27,9 +27,9 @@ _Approved 2026-11-30. Product scope lives in [PRODUCT.md](PRODUCT.md)._
 | Background work  | **Node worker threads** (inside the server)                                    | Imports convert without freezing the API; no Redis to host                                                           |
 | 3D optimization  | **glTF-Transform**                                                             | Clean, merge, compress models into fast GLB files                                                                    |
 | Database         | **PostgreSQL (Neon) + Prisma**                                                 | Relational data, safe transactions, typed queries                                                                    |
-| File storage     | **Cloudflare R2**                                                              | ZIPs, GLBs, textures, images, videos; no download fees                                                               |
+| File storage     | **Railway Volume** for client testing → **Cloudflare R2** later                | ZIPs, GLBs, textures, images, videos; R2 has no download fees                                                        |
 | Auth             | **Better Auth**                                                                | Company accounts and roles; users stored in our own database                                                         |
-| Hosting          | **Cloudflare Pages** (client), **Railway Hobby** (server), **Neon** (DB)       | Managed; Cloudflare Pages allows commercial use on its free plan                                                     |
+| Hosting          | **Railway Hobby** (server + built client, Singapore), **Neon** (DB)            | Managed; one address for app + API. Cloudflare Pages for the client later (custom domains)                           |
 
 ## 3. Architecture
 
@@ -139,6 +139,17 @@ Better graphics chips make photoreal images and videos faster. Any modern comput
 | Neon             | PostgreSQL   | Free plan to start                               |
 | GitHub           | Code         | Free                                             |
 
+### Railway setup (client testing, Session 14)
+
+- Project **dreamstudio** → service **dreamstudio**, environment `production`, region **Southeast Asia (Singapore)** — next to Neon (`ap-southeast-1`).
+- Address: **https://dreamstudio.xenoware.in** (custom domain; DNS at Cloudflare: CNAME `dreamstudio` → Railway, **DNS only / grey cloud** — Cloudflare's proxy limits uploads to 100 MB, imports allow 300 MB; TXT `_railway-verify.dreamstudio` for verification). Also https://dreamstudio-production.up.railway.app. Both → port 8080.
+- Source: GitHub `cholan08/dreamstudio`, branch **`railway-hosting`** (switch to `main` after merging). Every push deploys.
+- Builder: Railpack (pnpm from `packageManager`, Node from `RAILPACK_NODE_VERSION=24`).
+- Settings (in the Railway dashboard, not in a `railway.json` — that file is deprecated): build `pnpm run build`; pre-deploy `pnpm --filter @dreamstudio/server db:deploy` (migrations); start `node apps/server/dist/main.js`; health check `/api/health`; restart on failure (5 tries).
+- Volume **dreamstudio-volume** mounted at `/data` (`STORAGE_DIR=/data`).
+- Variables: `PORT=8080`, `SERVE_CLIENT=true`, `STORAGE_DIR=/data`, `BETTER_AUTH_URL=https://dreamstudio.xenoware.in`, `CLIENT_ORIGIN` = both addresses (comma-separated), `RAILPACK_NODE_VERSION=24`. Secrets set by the developer only: `DATABASE_URL` (Neon **staging** branch, pooled), `BETTER_AUTH_SECRET`.
+- `SERVE_CLIENT=true`: the server serves `apps/client/dist` (hashed `assets/` cached for a year, `index.html` for page addresses, `/api` and missing files → 404).
+
 ## 9. AI — Phase 2
 
 Not part of v1. Planned integrations:
@@ -218,3 +229,8 @@ Not part of v1. Planned integrations:
 | Neon dev branch also for local development                                                                                                                 | Installing PostgreSQL locally                                  | Nothing to install; same database type as production; test data separate from client data                                                                                  |
 | Failed imports are kept as versions                                                                                                                        | Discarding failed uploads                                      | The uploaded file stays on the server for investigating importer problems                                                                                                  |
 | React Router + TanStack Query                                                                                                                              | Hand-written routing and fetching                              | Standard tools for pages (projects, project, later admin / login) and server data with caching                                                                             |
+| One Railway service serves the API **and** the built client (`SERVE_CLIENT=true`) for client testing (Session 14)                                          | Cloudflare Pages + Railway now                                 | Same address keeps the login cookie first-party and the client's relative `/api` URLs work; one deploy. Pages later with custom domains                                    |
+| Files on a **Railway Volume** (`STORAGE_DIR=/data`) for client testing (Session 14)                                                                        | R2 now                                                         | No code change; R2 (or a Railway Bucket — S3-compatible, same code) later                                                                                                  |
+| Files stay out of the database                                                                                                                             | Neon `bytea`                                                   | Big files would load fully into server memory; database storage costs more; backups and branches grow                                                                      |
+| Railway region Singapore                                                                                                                                   | US West (default)                                              | Next to the Neon database (`ap-southeast-1`)                                                                                                                               |
+| Railway settings in the dashboard                                                                                                                          | `railway.json`                                                 | Railway's config-as-code file is deprecated (works until 2027-01-01)                                                                                                       |

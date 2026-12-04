@@ -3,6 +3,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { admin } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { adminAc, defaultStatements } from 'better-auth/plugins/admin/access';
+import { clientOrigins } from '../common/client-origins';
 import type { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -25,7 +26,7 @@ export function createAuth(prisma: PrismaService) {
     secret: process.env.BETTER_AUTH_SECRET,
     baseURL: process.env.BETTER_AUTH_URL,
     basePath: '/api/auth',
-    trustedOrigins: [process.env.CLIENT_ORIGIN ?? 'http://localhost:5173'],
+    trustedOrigins: clientOrigins(),
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
