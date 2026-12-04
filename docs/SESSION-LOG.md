@@ -251,3 +251,19 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - Dark editor, light pages; accent = the company's brand colour (blue until one is chosen).
 - Own small component set on Tailwind instead of adding shadcn/ui (fewer dependencies, same look everywhere).
 - Redesign stays on a branch until the developer approves it; `main` keeps the demo version.
+
+---
+
+## Session 14 — 2026-12-04 (hosting on Railway)
+
+**Created**
+
+- Branch `railway-hosting`: the server can serve the built client (`SERVE_CLIENT=true` in `main.ts`: hashed assets cached for a year, `index.html` for page addresses, `/api` and missing files → 404); `apps/server/.env.example` restored with `STORAGE_DIR` and `SERVE_CLIENT`
+- Railway project **dreamstudio** (service `dreamstudio`, Singapore, branch `railway-hosting`): build `pnpm run build`, pre-deploy migrations, start `node apps/server/dist/main.js`, health check `/api/health`, volume `/data`, address https://dreamstudio-production.up.railway.app; first build passed
+
+**Decisions**
+
+- For client testing, one Railway service serves app + API on one address (login cookie stays first-party); Cloudflare Pages later.
+- Files on a Railway Volume for now; R2 (or a Railway Bucket) later. Files do not go into Neon.
+- Railway region Singapore (next to Neon); settings in the dashboard (`railway.json` is deprecated).
+- Database for testing: a separate Neon `staging` branch; secrets are set by the developer in Railway.
