@@ -32,6 +32,12 @@ export function createAuth(prisma: PrismaService) {
       disableSignUp: true,
       minPasswordLength: 8,
     },
+    // Client IP for sign-in rate limiting. Railway's proxy sets X-Real-IP to the visitor's address;
+    // its X-Forwarded-For holds several addresses, which Better Auth will not trust on its own.
+    // Without this, all visitors share one rate-limit bucket ("too many requests" for everyone).
+    advanced: {
+      ipAddress: { ipAddressHeaders: ['x-real-ip', 'x-forwarded-for'] },
+    },
     plugins: [admin({ ac: accessControl, roles, defaultRole: 'designer', adminRoles: ['admin'] })],
   });
 }
