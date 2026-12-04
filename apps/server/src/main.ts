@@ -1,10 +1,44 @@
 import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { toNodeHandler } from 'better-auth/node';
+import type { NextFunction, Request, Response } from 'express';
 import { API_PREFIX } from '@dreamstudio/shared';
 import { AppModule } from './app.module';
 import { AuthService } from './auth/auth.service';
+
+/**
+ * Hosting: the server also serves the built client (apps/client/dist), so app and API share
+ * one address and the login cookie stays first-party. Turned on with SERVE_CLIENT=true;
+ * in development Vite serves the client instead.
+ */
+function serveClient(app: NestExpressApplication): void {
+  const clientDir = path.resolve(__dirname, '../../client/dist');
+  const indexHtml = path.join(clientDir, 'index.html');
+  if (!existsSync(indexHtml)) {
+    throw new Error(`SERVE_CLIENT is on, but the client is not built (${indexHtml} is missing).`);
+  }
+
+  // Vite puts hashed files in assets/ — their content never changes, so they can be cached for good.
+  app.useStaticAssets(path.join(clientDir, 'assets'), {
+    prefix: '/assets',
+    immutable: true,
+    maxAge: '1y',
+  });
+  app.useStaticAssets(clientDir, { index: false });
+
+  // Every other page address (/projects/…) gets index.html; React Router takes it from there.
+  // API routes and missing files (paths with an extension) fall through to a normal 404.
+  const apiPrefix = `/${API_PREFIX}`;
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const isPage = req.method === 'GET' || req.method === 'HEAD';
+    const isApi = req.path === apiPrefix || req.path.startsWith(`${apiPrefix}/`);
+    if (!isPage || isApi || path.extname(req.path)) return next();
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(indexHtml);
+  });
+}
 
 async function bootstrap() {
   // Local settings (DATABASE_URL, BETTER_AUTH_SECRET…). On Railway these are real environment variables.
@@ -28,6 +62,8 @@ async function bootstrap() {
 
   app.setGlobalPrefix(API_PREFIX);
   app.enableShutdownHooks();
+
+  if (process.env.SERVE_CLIENT === 'true') serveClient(app);
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port);
