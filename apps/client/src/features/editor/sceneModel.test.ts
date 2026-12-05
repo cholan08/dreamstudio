@@ -7,7 +7,9 @@ import {
   buildPartIndex,
   isVisibleInScene,
   partKeyOf,
+  roomInterior,
 } from './sceneModel';
+import type { PartInfo } from './editorStore';
 
 const OAK = '11111111-1111-4111-8111-111111111111';
 /** A library material without texture images (so no image loading is needed in tests). */
@@ -184,5 +186,38 @@ describe('addWorldUvs', () => {
     // running it again keeps the existing coordinates
     addWorldUvs(mesh);
     expect(mesh.geometry.getAttribute('uv1')).toBe(uv);
+  });
+});
+
+describe('roomInterior', () => {
+  const wall = (min: [number, number, number], max: [number, number, number]): PartInfo => ({
+    key: `wall-${min.join()}`,
+    name: 'wall',
+    category: 'WALL',
+    partId: null,
+    hiddenByDefault: false,
+    sourceMaterialId: null,
+    sourceMaterialName: null,
+    sizeMm: [0, 0, 0],
+    boundsMin: min,
+    boundsMax: max,
+  });
+
+  it('finds the inside between 150 mm walls (the sample kitchen)', () => {
+    const walls = [
+      wall([-3.412, 0, -1.889], [-3.262, 2.7, 2.911]),
+      wall([-3.412, 0, -1.889], [1.888, 2.7, -1.739]),
+      wall([1.738, 0, -1.889], [1.888, 2.7, 2.911]),
+      wall([-3.412, 0, 2.761], [1.888, 2.7, 2.911]),
+    ];
+    const { min, max } = roomInterior(walls, [-3.514, 0, -1.991], [1.99, 2.713, 3.013]);
+    expect(min[0]).toBeCloseTo(-3.262);
+    expect(max[0]).toBeCloseTo(1.738);
+    expect(min[2]).toBeCloseTo(-1.739);
+    expect(max[2]).toBeCloseTo(2.761);
+  });
+
+  it('keeps the whole room without walls', () => {
+    expect(roomInterior([], [0, 0, 0], [4, 3, 5])).toEqual({ min: [0, 0, 0], max: [4, 3, 5] });
   });
 });

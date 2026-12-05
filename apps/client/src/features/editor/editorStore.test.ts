@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_LIGHTING, type MaterialAlias, type SceneLight } from '@dreamstudio/shared';
+import { makeCeiling } from './ceilings';
 import { aliasFor, effectiveMaterialKey, useEditorStore, type ModelInfo } from './editorStore';
 import { makeCeilingLight } from './lighting';
 
@@ -51,7 +52,7 @@ const store = () => useEditorStore.getState();
 
 describe('editor store', () => {
   beforeEach(() => {
-    store().load('import-1', {});
+    store().load('import-1');
     store().setModel(model);
     store().setAliases([]);
   });
@@ -100,9 +101,10 @@ describe('editor store', () => {
   it('loading another version resets history and selection', () => {
     store().assign(['door'], green);
     store().select(['door']);
-    store().load('import-2', { top: green });
+    store().load('import-2', { materials: { top: green } });
     expect(store()).toMatchObject({
       importId: 'import-2',
+      assignments: { top: green },
       past: [],
       future: [],
       selected: [],
@@ -126,6 +128,14 @@ describe('editor store', () => {
     expect(store().selected).toEqual(['door', 'top']);
     store().toggleSelect('door');
     expect(store().selected).toEqual(['top']);
+  });
+
+  it('adds a whole group, or takes it out when all of it is selected', () => {
+    store().select(['door']);
+    store().toggleSelect(['door', 'top']);
+    expect(store().selected).toEqual(['door', 'top']);
+    store().toggleSelect(['door', 'top']);
+    expect(store().selected).toEqual([]);
   });
 
   describe('library and remembered choices', () => {
@@ -178,7 +188,7 @@ describe('effectiveMaterialKey', () => {
 
 describe('lighting in the editor store', () => {
   beforeEach(() => {
-    store().load('import-1', {});
+    store().load('import-1');
     store().setModel(model);
   });
 
@@ -212,12 +222,12 @@ describe('lighting in the editor store', () => {
   it('adds, edits, and removes lights (and selects the new one)', () => {
     const light = makeCeilingLight([1, 2.68, 1]);
     store().addLights([light]);
-    expect(store().selectedLightId).toBe(light.id);
+    expect(store().selectedItem).toEqual({ kind: 'light', id: light.id });
     store().updateLight(light.id, { lumens: 1200 } as Partial<SceneLight>);
     expect(store().lighting.lights[0]).toMatchObject({ lumens: 1200, position: [1, 2.68, 1] });
-    store().removeLight(light.id);
+    store().removeItem({ kind: 'light', id: light.id });
     expect(store().lighting.lights).toEqual([]);
-    expect(store().selectedLightId).toBeNull();
+    expect(store().selectedItem).toBeNull();
     store().undo();
     expect(store().lighting.lights).toHaveLength(1);
   });
@@ -226,14 +236,136 @@ describe('lighting in the editor store', () => {
     const light = makeCeilingLight([1, 2.68, 1]);
     store().addLights([light]);
     store().select(['door']);
-    expect(store().selectedLightId).toBeNull();
-    store().selectLight(light.id);
+    expect(store().selectedItem).toBeNull();
+    store().selectItem({ kind: 'light', id: light.id });
     expect(store().selected).toEqual([]);
   });
 
   it('loads saved lighting with a version', () => {
     const saved = { ...DEFAULT_LIGHTING, exposure: 1.7 };
-    store().load('import-2', {}, saved);
+    store().load('import-2', { lighting: saved });
     expect(store().lighting.exposure).toBe(1.7);
+  });
+
+  it('applies a mood in one undo step', () => {
+    store().setOutsideView({ scene: 'sea' });
+    store().applyMood('night');
+    expect(store().lighting).toMatchObject({ mood: 'night', sun: { enabled: false } });
+    expect(store().outsideView).toMatchObject({ scene: 'night', dayScene: 'sea' });
+    store().undo();
+    expect(store().lighting).toEqual(DEFAULT_LIGHTING);
+    expect(store().outsideView.scene).toBe('sea');
+  });
+
+  it('remembers the daytime view picked by hand', () => {
+    store().setOutsideView({ scene: 'city' });
+    store().setOutsideView({ scene: 'night' });
+    expect(store().outsideView).toMatchObject({ scene: 'night', dayScene: 'city' });
+  });
+
+  it('switches and dims a group of lights; a manual change ends the mood', () => {
+    store().applyMood('evening');
+    store().setSwitch('ceiling', { on: false });
+    expect(store().lighting.switches?.ceiling).toEqual({ on: false, dim: 0.6 });
+    expect(store().lighting.mood).toBeNull();
+    const steps = store().past.length;
+    for (const dim of [0.5, 0.4, 0.3]) store().setSwitch('toe', { dim }, 'dim-toe');
+    expect(store().past.length).toBe(steps + 1);
+    expect(store().lighting.switches?.toe).toEqual({ on: true, dim: 0.3 });
+  });
+
+  it('switches a group back on when a light is added to it', () => {
+    store().setSwitch('ceiling', { on: false, dim: 0.7 });
+    store().addLights([makeCeilingLight([1, 2.68, 1])]);
+    expect(store().lighting.switches?.ceiling).toEqual({ on: true, dim: 0.7 });
+  });
+
+  it('replaces the lights: everything on, cove lights of border / tray ceilings on', () => {
+    const coveOff = { enabled: false, lumensPerM: 500, temperatureK: 3000 };
+    store().addCeiling({
+      ...makeCeiling('border', [2.5, 2], [0, 0, 0], [5, 2.7, 4]),
+      coveLight: coveOff,
+    });
+    store().addCeiling({
+      ...makeCeiling('flat', [2.5, 2], [0, 0, 0], [5, 2.7, 4]),
+      coveLight: coveOff,
+    });
+    store().applyMood('day');
+    store().replaceLights([makeCeilingLight([1, 2.68, 1])], { coveOn: true, allOn: true });
+    expect(store().lighting.lights).toHaveLength(1);
+    expect(store().lighting.switches).toBeUndefined();
+    expect(store().lighting.mood).toBeNull();
+    expect(store().ceilings.map((ceiling) => ceiling.coveLight.enabled)).toEqual([true, false]);
+    expect(store().selectedItem).toBeNull();
+    store().undo();
+    expect(store().lighting.lights).toEqual([]);
+    expect(store().ceilings[0]!.coveLight.enabled).toBe(false);
+  });
+
+  it('copies a light beside the original (strips along their length)', () => {
+    const strip: SceneLight = {
+      id: 'led-1',
+      type: 'led',
+      position: [1, 1.4, 2],
+      rotationYDeg: 90,
+      lengthM: 1,
+      lumensPerM: 600,
+      temperatureK: 3000,
+      kind: 'under',
+    };
+    const downlight = makeCeilingLight([1, 2.68, 1]);
+    store().addLights([strip, downlight]);
+    store().duplicateItem({ kind: 'light', id: 'led-1' });
+    const copy = store().lighting.lights[2]!;
+    expect(copy).toMatchObject({ type: 'led', kind: 'under', lengthM: 1 });
+    expect(copy.position[0]).toBeCloseTo(1, 5);
+    expect(copy.position[2]).toBeCloseTo(0.95, 5);
+    expect(store().selectedItem).toEqual({ kind: 'light', id: copy.id });
+    store().duplicateItem({ kind: 'light', id: downlight.id });
+    const [x, y, z] = store().lighting.lights[3]!.position;
+    expect([x, y, z].map((value) => Math.round(value * 1000) / 1000)).toEqual([1.6, 2.68, 1]);
+  });
+});
+
+describe('workspace in the editor store', () => {
+  beforeEach(() => store().load('import-1'));
+
+  it('clicking the active tool again folds its drawer away', () => {
+    store().setTool('materials');
+    expect(store()).toMatchObject({ tool: 'materials', drawerOpen: true });
+    store().setTool('materials');
+    expect(store().drawerOpen).toBe(false);
+    store().setTool('furniture');
+    expect(store()).toMatchObject({ tool: 'furniture', drawerOpen: true });
+  });
+
+  it('opens and closes doors (live only, not an undo step)', () => {
+    store().setDoorsOpen(['d1', 'd2']);
+    expect(store().openDoors).toEqual({ d1: true, d2: true });
+    store().setDoorsOpen(['d1', 'd2']); // all open → toggle closes
+    expect(store().openDoors).toEqual({});
+    store().setDoorsOpen(['d1'], true);
+    expect(store().openDoors).toEqual({ d1: true });
+    expect(store().past).toHaveLength(0);
+  });
+
+  it('a first window brings a view outside', () => {
+    expect(store().outsideView.scene).toBe('none');
+    store().addWindow({
+      id: 'w1',
+      template: 'casement',
+      position: [0, 1.4, 0],
+      rotationYDeg: 0,
+      widthM: 1.2,
+      heightM: 1.2,
+      depthM: 0.2,
+      panes: 2,
+      frame: { type: 'color', color: '#ffffff', finish: 'satin' },
+    });
+    expect(store().outsideView.scene).toBe('garden');
+    expect(store().selectedItem).toEqual({ kind: 'window', id: 'w1' });
+    store().undo();
+    expect(store().windows).toEqual([]);
+    expect(store().outsideView.scene).toBe('none');
   });
 });

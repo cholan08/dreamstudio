@@ -28,6 +28,11 @@ export interface ColladaEffect {
   id: string;
   /** Diffuse colour as written in the file (sRGB), RGBA 0–1. */
   diffuseColor: [number, number, number, number] | null;
+  /**
+   * Emission colour (sRGB). Cabinet Vision writes the diffuse colour here, and for textured
+   * materials a colour close to the picture's — used when the picture is missing.
+   */
+  emissionColor?: [number, number, number, number] | null;
   /** Image ID used as the diffuse texture. */
   diffuseImageId: string | null;
   /** Real-world size of one texture repeat in file units (Cabinet Vision `…-sampler-size`). */

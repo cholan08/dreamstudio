@@ -7,7 +7,8 @@ export const ROTATION_SNAP_DEG = 15;
 /** Surfaces at most this steep count as "on top" (counter, table, floor): normal.y ≥ cos 45°. */
 const UPWARD_NORMAL_Y = 0.7;
 /** When clicking a wall, the object goes this far in front of it (toward the camera). */
-const WALL_GAP_M = 0.3;
+/** How far from a clicked wall a placed object stands. */
+export const WALL_GAP_M = 0.3;
 
 export interface PlacementHit {
   point: Vec3;

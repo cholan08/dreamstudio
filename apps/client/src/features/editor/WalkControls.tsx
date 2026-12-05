@@ -1,14 +1,17 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Vector3, type Box3, type PerspectiveCamera } from 'three';
-import { setCameraReader } from './cameraBridge';
+import { setCameraReader, setZoomer } from './cameraBridge';
 import { directionFromLook, lookFromTarget, MAX_PITCH } from './cameraViews';
 import { useEditorStore } from './editorStore';
+import { interaction } from './interaction';
 
 const EYE_HEIGHT = 1.6;
 const WALK_SPEED = 1.4; // metres per second
 const RUN_SPEED = 3;
 const LOOK_SPEED = 0.004; // radians per pixel dragged
+/** Mouse wheel: metres per notch (forward / back). */
+const WHEEL_STEP = 0.35;
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -16,7 +19,7 @@ const isTyping = (target: EventTarget | null) =>
 
 /**
  * Walk mode: the camera stands at eye height in the room.
- * Drag to look around · W A S D / arrow keys to move · Shift to go faster.
+ * Drag to look around · W A S D / arrow keys or the mouse wheel to move · Shift to go faster.
  * Clicks still select parts (a drag is not a click). No collision with walls yet.
  */
 export function WalkControls({ bounds, resetToken }: { bounds: Box3; resetToken: number }) {
@@ -64,18 +67,39 @@ export function WalkControls({ bounds, resetToken }: { bounds: Box3; resetToken:
     consumeRequest(request.token);
   }, [request, camera, floorY, consumeRequest]);
 
+  // Step forward / back along the view direction (wheel and the zoom buttons).
+  useEffect(() => {
+    const step = (metres: number) => {
+      const yaw = look.current.yaw;
+      camera.position.x += -Math.sin(yaw) * metres;
+      camera.position.z += -Math.cos(yaw) * metres;
+    };
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      step((event.deltaY < 0 ? 1 : -1) * WHEEL_STEP * (event.shiftKey ? 2 : 1));
+    };
+    element.addEventListener('wheel', wheel, { passive: false });
+    const unregister = setZoomer((value) => step(value * 0.5));
+    return () => {
+      element.removeEventListener('wheel', wheel);
+      unregister();
+    };
+  }, [element, camera]);
+
   useEffect(() => {
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
     const down = (event: PointerEvent) => {
       if (event.button !== 0) return;
+      // Dragging a handle or a piece of furniture moves that, not the view.
+      if (interaction.gizmoHover || interaction.gizmoDragging || interaction.itemDragging) return;
       dragging = true;
       lastX = event.clientX;
       lastY = event.clientY;
     };
     const move = (event: PointerEvent) => {
-      if (!dragging) return;
+      if (!dragging || interaction.itemDragging || interaction.gizmoDragging) return;
       // "Drag the room": moving the mouse right turns the view left.
       look.current.yaw += (event.clientX - lastX) * LOOK_SPEED;
       look.current.pitch = Math.max(

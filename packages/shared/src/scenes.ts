@@ -1,9 +1,18 @@
 import { z } from 'zod';
 import { lightingSchema } from './lighting.js';
+import {
+  ceilingFeatureSchema,
+  colorFinishSchema,
+  MAX_CEILINGS,
+  MAX_WALL_PANELS,
+  MAX_WINDOWS,
+  outsideViewSchema,
+  surfaceSchema,
+  wallPanelSchema,
+  windowItemSchema,
+} from './room.js';
 
-/** Surface finish of a plain colour. */
-export const colorFinishSchema = z.enum(['matte', 'satin', 'gloss']);
-export type ColorFinish = z.infer<typeof colorFinishSchema>;
+export * from './room.js';
 
 /**
  * The material chosen for one part.
@@ -33,6 +42,13 @@ export const placedObjectSchema = z.object({
   position: z.tuple([z.number(), z.number(), z.number()]),
   /** Turn around the vertical axis, degrees. */
   rotationYDeg: z.number().min(-3600).max(3600),
+  /** Size compared with the model file (1 = as is). Optional: older scenes have none. */
+  scale: z.number().min(0.1).max(10).optional(),
+  /** New look per material of the model (by the material's name in the file). */
+  materials: z
+    .record(z.string().min(1).max(200), surfaceSchema)
+    .refine((slots) => Object.keys(slots).length <= 100, 'Too many materials.')
+    .optional(),
 });
 export type PlacedObject = z.infer<typeof placedObjectSchema>;
 
@@ -68,6 +84,14 @@ export const sceneDataSchema = z.object({
   furniture: z.array(placedObjectSchema).max(MAX_PLACED_OBJECTS).optional(),
   /** Saved camera views (M6). Optional, so older scenes stay valid (missing = none). */
   views: z.array(cameraViewSchema).max(MAX_CAMERA_VIEWS).optional(),
+  /** False ceilings (missing = none). */
+  ceilings: z.array(ceilingFeatureSchema).max(MAX_CEILINGS).optional(),
+  /** Windows cut into the walls (missing = none). */
+  windows: z.array(windowItemSchema).max(MAX_WINDOWS).optional(),
+  /** Panelling on walls (missing = none). */
+  wallPanels: z.array(wallPanelSchema).max(MAX_WALL_PANELS).optional(),
+  /** The view outside the windows (missing = none). */
+  outsideView: outsideViewSchema.optional(),
 });
 export type SceneData = z.infer<typeof sceneDataSchema>;
 

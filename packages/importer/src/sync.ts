@@ -162,6 +162,9 @@ export interface CarryOverResult {
   furniture: number;
   lights: number;
   views: number;
+  ceilings: number;
+  windows: number;
+  wallPanels: number;
 }
 
 /**
@@ -208,12 +211,20 @@ export function carryOverScene(
 
   const furniture = oldData.furniture ?? [];
   const views = oldData.views ?? [];
+  const ceilings = oldData.ceilings ?? [];
+  const windows = oldData.windows ?? [];
+  const wallPanels = oldData.wallPanels ?? [];
+  // Room additions are in room coordinates, like furniture: copied as they are.
   const data: SceneData = {
     schemaVersion: 1,
     materials,
     ...(oldData.lighting ? { lighting: oldData.lighting } : {}),
     ...(furniture.length ? { furniture } : {}),
     ...(views.length ? { views } : {}),
+    ...(ceilings.length ? { ceilings } : {}),
+    ...(windows.length ? { windows } : {}),
+    ...(wallPanels.length ? { wallPanels } : {}),
+    ...(oldData.outsideView ? { outsideView: oldData.outsideView } : {}),
   };
   const matched = matches.pairs.size;
   return {
@@ -230,5 +241,8 @@ export function carryOverScene(
     furniture: furniture.length,
     lights: oldData.lighting?.lights.length ?? 0,
     views: views.length,
+    ceilings: ceilings.length,
+    windows: windows.length,
+    wallPanels: wallPanels.length,
   };
 }

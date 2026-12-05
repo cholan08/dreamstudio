@@ -1,44 +1,96 @@
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { pickExportFiles, zipExportFolder } from './exportFolder';
+import {
+  designsIn,
+  entriesFromFileList,
+  matchTextures,
+  planExport,
+  readTextureReferences,
+  textureReferences,
+  zipExport,
+} from './exportFolder';
 
 const entry = (path: string, size = 10) => ({ path, size });
+const file = (path: string, text: string) =>
+  Object.assign(new File([text], path.split('/').pop()!), { webkitRelativePath: path });
 
-describe('pickExportFiles', () => {
-  it('takes the design and its images, and skips other files', () => {
-    const picked = pickExportFiles([
-      entry('Kitchen/Kitchen.dae'),
-      entry('Kitchen/images/wood.jpg'),
-      entry('Kitchen/images/stone.PNG'),
-      entry('Kitchen/notes.txt'),
-      entry('Kitchen/thumbs.db'),
-    ]);
-    expect(picked.dae.path).toBe('Kitchen/Kitchen.dae');
-    expect(picked.images.map((file) => file.path)).toEqual([
-      'Kitchen/images/wood.jpg',
-      'Kitchen/images/stone.PNG',
-    ]);
-    expect(picked.folderName).toBe('Kitchen');
+const DAE = `<COLLADA><library_images>
+<image id="wood"><init_from>images\\Oak_Natural.jpg</init_from></image>
+<image id="tile"><init_from>images/Tile%202.BMP</init_from></image>
+</library_images><library_effects><newparam><surface><init_from>wood</init_from></surface></newparam></library_effects></COLLADA>`;
+
+describe('texture references', () => {
+  it('finds picture files and skips image IDs', () => {
+    expect(textureReferences(DAE)).toEqual(['images/Oak_Natural.jpg', 'images/Tile 2.BMP']);
   });
 
-  it('explains a folder without a design, or with several', () => {
-    expect(() => pickExportFiles([entry('Folder/images/wood.jpg')])).toThrow(/no \.dae file/);
-    expect(() => pickExportFiles([entry('F/a.dae'), entry('F/b.dae')])).toThrow(/2 \.dae files/);
+  it('reads them from a large file piece by piece', async () => {
+    const padding = 'x'.repeat(200_000);
+    const references = await readTextureReferences(new Blob([padding, DAE, padding]));
+    expect(references).toEqual(['images/Oak_Natural.jpg', 'images/Tile 2.BMP']);
   });
 });
 
-describe('zipExportFolder', () => {
-  it('packs the design and images with their folder paths', async () => {
-    const file = (path: string, text: string) =>
-      Object.assign(new File([text], path.split('/').pop()!), { webkitRelativePath: path });
-    const zip = await zipExportFolder([
-      file('Kitchen/Kitchen.dae', '<COLLADA/>'),
-      file('Kitchen/images/wood.jpg', 'jpg-bytes'),
+describe('matchTextures', () => {
+  it('takes only the pictures the design uses (any letter case) and names missing ones', () => {
+    const files = [
+      entry('Kitchen/Kitchen.dae'),
+      entry('Kitchen/images/oak_natural.JPG'),
+      entry('Kitchen/images/unused.jpg'),
+      entry('Kitchen/notes.txt'),
+    ];
+    const { images, missing } = matchTextures(files[0]!, files, [
+      'images/Oak_Natural.jpg',
+      'images/Tile 2.BMP',
+    ]);
+    expect(images.map((image) => image.path)).toEqual(['Kitchen/images/oak_natural.JPG']);
+    expect(missing).toEqual(['Tile 2.BMP']);
+  });
+
+  it('prefers pictures in the design’s own folder', () => {
+    const files = [
+      entry('Export/Bath/Bath.dae'),
+      entry('Export/Kitchen/images/oak.jpg'),
+      entry('Export/Bath/images/oak.jpg'),
+    ];
+    const { images } = matchTextures(files[0]!, files, ['images/oak.jpg']);
+    expect(images.map((image) => image.path)).toEqual(['Export/Bath/images/oak.jpg']);
+  });
+
+  it('takes every picture of the folder when the design names none', () => {
+    const files = [entry('K/K.dae'), entry('K/images/a.png'), entry('Other/b.png')];
+    expect(matchTextures(files[0]!, files, []).images.map((image) => image.path)).toEqual([
+      'K/images/a.png',
+    ]);
+  });
+});
+
+describe('designsIn', () => {
+  it('lists the .dae files, largest first', () => {
+    const designs = designsIn([entry('F/small.dae', 5), entry('F/a.jpg'), entry('F/big.DAE', 50)]);
+    expect(designs.map((design) => design.path)).toEqual(['F/big.DAE', 'F/small.dae']);
+  });
+});
+
+describe('planExport + zipExport', () => {
+  it('packs the design and the pictures it uses with their folder paths', async () => {
+    const entries = entriesFromFileList([
+      file('Kitchen/Kitchen.dae', DAE),
+      file('Kitchen/images/Oak_Natural.jpg', 'jpg-bytes'),
+      file('Kitchen/images/old.jpg', 'not used'),
       file('Kitchen/readme.txt', 'skip me'),
     ]);
+    const plan = await planExport(entries, designsIn(entries)[0]!);
+    expect(plan.missing).toEqual(['Tile 2.BMP']);
+    expect(plan.folderName).toBe('Kitchen');
+
+    const zip = await zipExport(plan);
     expect(zip.name).toBe('Kitchen.zip');
-    const entries = unzipSync(new Uint8Array(await zip.arrayBuffer()));
-    expect(Object.keys(entries).sort()).toEqual(['Kitchen/Kitchen.dae', 'Kitchen/images/wood.jpg']);
-    expect(new TextDecoder().decode(entries['Kitchen/Kitchen.dae'])).toBe('<COLLADA/>');
+    const unpacked = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+    expect(Object.keys(unpacked).sort()).toEqual([
+      'Kitchen/Kitchen.dae',
+      'Kitchen/images/Oak_Natural.jpg',
+    ]);
+    expect(new TextDecoder().decode(unpacked['Kitchen/Kitchen.dae'])).toBe(DAE);
   });
 });

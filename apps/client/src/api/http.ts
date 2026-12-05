@@ -29,3 +29,52 @@ export async function requestJson<T>(
 }
 
 export const apiUrl = (path: string): string => `/${API_PREFIX}${path}`;
+
+/**
+ * Sends a form (file upload) and reports how much is sent (0–1). Like `requestJson`, throws
+ * the server's message on failure and checks the reply with a schema.
+ */
+export function uploadJson<T>(
+  path: string,
+  schema: ZodType<T>,
+  body: FormData,
+  onProgress?: (fraction: number) => void,
+  method: 'POST' | 'PUT' = 'POST',
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(method, `/${API_PREFIX}${path}`);
+    request.responseType = 'text';
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress?.(event.loaded / event.total);
+    };
+    request.upload.onload = () => onProgress?.(1);
+    request.onload = () => {
+      let data: unknown = null;
+      try {
+        data = JSON.parse(request.responseText);
+      } catch {
+        // not JSON
+      }
+      if (request.status < 200 || request.status >= 300) {
+        reject(
+          new Error(
+            errorMessage(data) ??
+              (request.status === 413
+                ? 'The file is too large to upload.'
+                : `Upload failed (error ${request.status}).`),
+          ),
+        );
+        return;
+      }
+      try {
+        resolve(schema.parse(data));
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error('Unexpected reply from the server.'));
+      }
+    };
+    request.onerror = () =>
+      reject(new Error('The upload stopped — check the internet connection and try again.'));
+    request.send(body);
+  });
+}

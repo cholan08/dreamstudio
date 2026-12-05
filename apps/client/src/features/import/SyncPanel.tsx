@@ -31,17 +31,14 @@ export function SyncPanel({
   const copy = () => {
     if (!from) return;
     const ok = window.confirm(
-      `Replace the work in v${selected.version} (materials, lighting, furniture, views) with the work of v${from.version}? This cannot be undone.`,
+      `Replace the work in v${selected.version} (materials, lighting, furniture, ceilings, windows, views) with the work of v${from.version}? This cannot be undone.`,
     );
     if (!ok) return;
     carryOver.mutate(
       { fromImportId: from.id, toImportId: selected.id },
       {
         onSuccess: ({ scene }) => {
-          const { data } = scene;
-          useEditorStore
-            .getState()
-            .load(selected.id, data.materials, data.lighting, data.furniture, data.views);
+          useEditorStore.getState().load(selected.id, scene.data);
         },
       },
     );
@@ -65,6 +62,9 @@ export function SyncPanel({
             {plural(sync.materials.carried, 'material choice')}
             {sync.materials.dropped > 0 && ` (${sync.materials.dropped} left behind)`},{' '}
             {plural(sync.furniture, 'furniture piece')}, {plural(sync.lights, 'light')},{' '}
+            {sync.ceilings > 0 && `${plural(sync.ceilings, 'false ceiling')}, `}
+            {sync.windows > 0 && `${plural(sync.windows, 'window')}, `}
+            {sync.wallPanels > 0 && `${plural(sync.wallPanels, 'wall panel')}, `}
             {plural(sync.views, 'view')}.
           </p>
           {sync.parts.added > 0 && (
@@ -99,8 +99,8 @@ export function SyncPanel({
             </button>
           </div>
           <p className="text-xs text-neutral-500">
-            Copies materials (matched part by part), lighting, furniture and views into this
-            version.
+            Copies materials (matched part by part), lighting, furniture, ceilings, windows and
+            views into this version.
           </p>
           {carryOver.isError && <p className="text-xs text-red-600">{carryOver.error.message}</p>}
         </div>

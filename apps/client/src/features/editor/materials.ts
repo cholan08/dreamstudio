@@ -1,5 +1,22 @@
 import { Color, DoubleSide, MeshStandardMaterial, type Material } from 'three';
-import type { ColorFinish } from '@dreamstudio/shared';
+import type { ColorFinish, LibraryMaterial, Surface } from '@dreamstudio/shared';
+import { libraryMaterial } from './libraryMaterials';
+
+/**
+ * The three.js material for a surface we build (ceiling, window frame) or a furniture slot.
+ * Library materials need texture coordinates in metres (UV set 1).
+ */
+export function surfaceMaterial(
+  surface: Surface,
+  library: Record<string, LibraryMaterial>,
+): MeshStandardMaterial {
+  if (surface.type === 'library') {
+    const material = library[surface.materialId];
+    if (material) return libraryMaterial(material);
+    return colorMaterial('#d9d9d9', 'matte');
+  }
+  return colorMaterial(surface.color, surface.finish);
+}
 
 export const FINISHES: { id: ColorFinish; label: string; roughness: number }[] = [
   { id: 'matte', label: 'Matte', roughness: 0.85 },

@@ -7,7 +7,7 @@ import {
   projectSummarySchema,
   type CreateProjectRequest,
 } from '@dreamstudio/shared';
-import { apiUrl, requestJson } from './http';
+import { apiUrl, requestJson, uploadJson } from './http';
 
 const keys = {
   projects: ['projects'] as const,
@@ -41,20 +41,21 @@ export function useCreateProject() {
   });
 }
 
-/** Uploads a Cabinet Vision export into a project; the server converts it (a few seconds). */
+/**
+ * Uploads a Cabinet Vision export into a project; the server converts it (a few seconds).
+ * `onProgress` gets the share uploaded (0–1); at 1 the server is converting.
+ */
 export function useUploadImport(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: ({ file, onProgress }: { file: File; onProgress?: (fraction: number) => void }) => {
       const body = new FormData();
       body.append(IMPORT_FILE_FIELD, file);
-      return requestJson(
+      return uploadJson(
         `/projects/${encodeURIComponent(projectId)}/imports`,
         importSummarySchema,
-        {
-          method: 'POST',
-          body,
-        },
+        body,
+        onProgress,
       );
     },
     // Refresh the project either way: a failed import is also recorded.

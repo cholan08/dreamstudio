@@ -1,9 +1,10 @@
 import { unzipSync } from 'fflate';
 import { ImportError } from './errors.js';
+import { TEXTURE_FILE_PATTERN } from './images.js';
 
 const MAX_FILE_BYTES = 1024 * 1024 * 1024; // 1 GB per file inside the ZIP
 const MAX_TOTAL_BYTES = 1.5 * 1024 * 1024 * 1024; // 1.5 GB unpacked in total
-const WANTED_FILES = /\.(dae|jpe?g|png)$/i;
+const wanted = (name: string) => /\.dae$/i.test(name) || TEXTURE_FILE_PATTERN.test(name);
 
 export interface ImportArchive {
   /** Path of the .dae inside the ZIP. */
@@ -42,7 +43,7 @@ export function readArchive(bytes: Uint8Array): ImportArchive {
   try {
     entries = unzipSync(bytes, {
       filter: (file) => {
-        if (!WANTED_FILES.test(file.name)) return false;
+        if (!wanted(file.name)) return false;
         if (file.originalSize > MAX_FILE_BYTES) {
           throw new ImportError(`"${file.name}" inside the ZIP is too large.`);
         }
@@ -100,12 +101,6 @@ export function cleanReference(reference: string): string {
     // Not URL-encoded — keep as is.
   }
   return cleaned.replace(/\\/g, '/').replace(/^file:\/+/i, '');
-}
-
-export function mimeTypeFor(path: string): string | null {
-  if (/\.jpe?g$/i.test(path)) return 'image/jpeg';
-  if (/\.png$/i.test(path)) return 'image/png';
-  return null;
 }
 
 export { basename };

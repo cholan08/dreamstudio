@@ -18,28 +18,29 @@ A **web-based 3D presentation app** for an interior / cabinet design company. To
 2. They export a **ZIP with the DAE file and its images folder**.
 3. They upload the ZIP. The app **cleans and converts it automatically** (removes hidden manufacturing parts, converts inches to metres, merges parts for speed).
 4. Materials are **matched to our library by name**. Unknown materials are picked once by a person, and the app **remembers that choice for future projects**.
-5. The designer adds **furniture and decor** from our model library.
-6. They set **lighting**: sun and time of day, environment, ceiling lights, LED strips.
+5. The designer adds **furniture and decor** from our model library, and **false ceilings, windows and wall panels** from templates.
+6. They set **lighting**: a mood (morning to night), light fixtures, LEDs under and inside the cabinets — or "light this room for me" — and switch and dim groups of lights.
 7. They **present live** to the customer, changing materials and colours in real time.
 8. They export **photoreal images** and **walkthrough videos** with the company's branding.
 9. When the design changes in Cabinet Vision, they **re-import** it and their materials, furniture, and lights are kept.
 
 ## 4. First version (v1)
 
-| #   | Feature                                                                                                             |
-| --- | ------------------------------------------------------------------------------------------------------------------- |
-| 1   | Login with **admin** and **designer** roles                                                                         |
-| 2   | Projects list (customer name, status, dates)                                                                        |
-| 3   | Import a Cabinet Vision export (ZIP / .vok with textures, or 3D DXF) with automatic cleanup and conversion          |
-| 4   | 3D view: orbit and walk modes, click a part to change its material, undo / redo                                     |
-| 5   | Material library with **name and decor-code matching that remembers choices**; bulk import from supplier catalogues |
-| 6   | Furniture and decor: add, move, rotate, snap to floor and walls                                                     |
-| 7   | Lighting: sun and time of day, environment, ceiling lights, LED strips, shadows                                     |
-| 8   | **Photoreal image export** (HD / 2K / 4K) with the in-browser denoiser                                              |
-| 9   | **Walkthrough video export**: camera path, preview, MP4                                                             |
-| 10  | Company branding: logo watermark, video intro and outro                                                             |
-| 11  | Re-import an updated design while keeping materials, furniture, and lights                                          |
-| 12  | Admin screen to manage the material and model libraries                                                             |
+| #   | Feature                                                                                                                                                                                                                                                                                                                                                           |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Login with **admin** and **designer** roles                                                                                                                                                                                                                                                                                                                       |
+| 2   | Projects list (customer name, status, dates)                                                                                                                                                                                                                                                                                                                      |
+| 3   | Import a Cabinet Vision export (ZIP / .vok with textures, or 3D DXF) with automatic cleanup and conversion                                                                                                                                                                                                                                                        |
+| 4   | 3D workspace (our own design): orbit, walk and top views, click a part or **Ctrl+click a whole cabinet**, groups (all base / wall units, doors, handles…), drag materials onto parts, undo / redo, **open and close doors**, present mode                                                                                                                         |
+| 5   | Material library with **name and decor-code matching that remembers choices**; bulk import from supplier catalogues                                                                                                                                                                                                                                               |
+| 6   | Furniture and decor: add (drag in), move, rotate, size, change its materials; add models from **3D Warehouse** (downloaded COLLADA) or GLB / OBJ / FBX files                                                                                                                                                                                                      |
+| 6b  | Room templates: **false ceilings** (flat, border with cove light, tray, slats), **windows and glass doors** cut into walls with a **view outside**, **wall panels** (flat, fluted, slats, wainscoting) — placed anywhere, editable                                                                                                                                |
+| 7   | Lighting: sun and time of day, environment, shadows; **one-click moods** (morning, day, evening, night); **switches and dimmers** per group, also while presenting; fixtures to place (downlights, spots, track, pendants, wall lights, lamps); **cabinet lighting in one click** (under / above wall units, toe-kick, inside cabinets); white or **colour LEDs** |
+| 8   | **Photoreal image export** (HD / 2K / 4K) with the in-browser denoiser                                                                                                                                                                                                                                                                                            |
+| 9   | **Walkthrough video export**: camera path, preview, MP4                                                                                                                                                                                                                                                                                                           |
+| 10  | Company branding: logo watermark, video intro and outro                                                                                                                                                                                                                                                                                                           |
+| 11  | Re-import an updated design while keeping materials, furniture, and lights                                                                                                                                                                                                                                                                                        |
+| 12  | Admin screen to manage the material and model libraries                                                                                                                                                                                                                                                                                                           |
 
 ## 5. Phase 2 (after v1)
 
@@ -60,10 +61,11 @@ A **web-based 3D presentation app** for an interior / cabinet design company. To
 
 We build **our own** libraries. No supplier materials for now.
 
-| Library                                                            | Start with                                                                       | Grow with                                                                                     |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| **Materials** (wood, laminate, granite, tile, metal, glass, paint) | ~50–100 key materials from free commercial-use libraries (ambientCG, Poly Haven) | Purchased materials, the AI material creator (Phase 2), supplier materials if available later |
-| **3D models** (furniture, decor, plants, appliances, lamps)        | Free commercial-use models (Poly Haven and similar)                              | Purchased packs whose license allows **use in web apps**, the AI 3D model creator (Phase 2)   |
+| Library                                                            | Start with                                                                       | Grow with                                                                                                                                   |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Materials** (wood, laminate, granite, tile, metal, glass, paint) | ~50–100 key materials from free commercial-use libraries (ambientCG, Poly Haven) | Purchased materials, the AI material creator (Phase 2), supplier materials if available later                                               |
+| **3D models** (furniture, decor, plants, appliances, lamps)        | Free commercial-use models (Poly Haven and similar)                              | Purchased packs whose license allows **use in web apps**, 3D Warehouse models (used inside designs only), the AI 3D model creator (Phase 2) |
+| **Outside views** (seen through windows)                           | 6 CC0 panoramas from Poly Haven (garden, city, sea, hills, evening, night)       | More panoramas; later perhaps the customer's own view                                                                                       |
 
 **License rule:** every material and model records its **source and license** in the database.
 

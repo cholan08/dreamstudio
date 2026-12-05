@@ -90,6 +90,9 @@ export class ImportSyncService {
       furniture: result.furniture,
       lights: result.lights,
       views: result.views,
+      ceilings: result.ceilings,
+      windows: result.windows,
+      wallPanels: result.wallPanels,
       createdAt: new Date().toISOString(),
     };
     const json = result.data as unknown as Prisma.InputJsonValue;

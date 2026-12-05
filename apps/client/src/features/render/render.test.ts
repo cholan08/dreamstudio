@@ -102,7 +102,7 @@ const view = (name: string): Omit<CameraView, 'id'> => ({
 const store = () => useEditorStore.getState();
 
 describe('views in the editor store', () => {
-  beforeEach(() => store().load('import-1', {}));
+  beforeEach(() => store().load('import-1'));
 
   it('saves, renames and deletes views, each as an undo step', () => {
     const id = store().addView(view('View 1'))!;
@@ -139,17 +139,17 @@ describe('views in the editor store', () => {
 
   it('clears selection and placing when rendering starts', () => {
     store().select(['door']);
-    store().startPlacing('33333333-3333-4333-8333-333333333333');
+    store().startPlacing({ kind: 'object', modelId: '33333333-3333-4333-8333-333333333333' });
     store().setRendering(true);
     expect(store().rendering).toBe(true);
     expect(store().selected).toEqual([]);
-    expect(store().placingModelId).toBeNull();
+    expect(store().placing).toBeNull();
     store().setRendering(false);
     expect(store().rendering).toBe(false);
   });
 
   it('loads saved views with a version', () => {
-    store().load('import-2', {}, undefined, undefined, [{ ...view('Saved'), id: 'v1' }]);
+    store().load('import-2', { views: [{ ...view('Saved'), id: 'v1' }] });
     expect(store().views[0]!.name).toBe('Saved');
   });
 });

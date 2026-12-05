@@ -32,3 +32,16 @@ export function setSceneReader(reader: () => SceneAccess): () => void {
 }
 
 export const readScene = (): SceneAccess | null => sceneReader?.() ?? null;
+
+// Zoom buttons: the active camera controls register how they move closer / further.
+let zoomer: ((step: number) => void) | null = null;
+
+export function setZoomer(handler: (step: number) => void): () => void {
+  zoomer = handler;
+  return () => {
+    if (zoomer === handler) zoomer = null;
+  };
+}
+
+/** Moves the camera closer (positive) or further away (negative). */
+export const zoomCamera = (step: number) => zoomer?.(step);

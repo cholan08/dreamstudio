@@ -1,45 +1,39 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import {
-  ArrowLeft,
-  Box,
-  Boxes,
-  FileUp,
-  Images,
-  Info,
-  Loader2,
-  type LucideIcon,
-} from 'lucide-react';
-import { cx } from '../../components/ui';
-import type { CameraView } from '@dreamstudio/shared';
+import { AlertTriangle, Box, ChevronsLeft, Loader2, X } from 'lucide-react';
+import type { CameraView, ImportSummary as ImportSummaryData } from '@dreamstudio/shared';
 import { useFurniture } from '../../api/furniture';
 import { useAliases, useMaterials } from '../../api/materials';
 import { importModelUrl, useProject } from '../../api/projects';
 import { useScene } from '../../api/scenes';
 import { useCurrentUser } from '../../components/AppLayout';
+import { cx } from '../../components/ui';
+import { dropAt, isItemDrag, readDragPayload } from '../editor/dragPayload';
 import { EditorCanvas } from '../editor/EditorCanvas';
-import { useEditorStore, type CameraMode } from '../editor/editorStore';
-import { EditorToolbar } from '../editor/EditorToolbar';
-import { FurniturePanel } from '../editor/FurniturePanel';
-import { LightingPanel } from '../editor/LightingPanel';
-import { PartInspector } from '../editor/PartInspector';
+import { itemExists, useEditorStore, type CameraMode, type ToolId } from '../editor/editorStore';
+import { isPartVisible } from '../editor/selectionGroups';
 import { useEditorShortcuts } from '../editor/useEditorShortcuts';
 import { useSceneAutosave } from '../editor/useSceneAutosave';
+import { CameraDock } from '../editor/workspace/CameraDock';
+import { CeilingDrawer } from '../editor/workspace/CeilingDrawer';
+import { EditorTopBar } from '../editor/workspace/EditorTopBar';
+import { FurnitureDrawer } from '../editor/workspace/FurnitureDrawer';
+import { Inspector } from '../editor/workspace/Inspector';
+import { LightingDrawer } from '../editor/workspace/LightingDrawer';
+import { MaterialsDrawer } from '../editor/workspace/MaterialsDrawer';
+import { PresentBar } from '../editor/workspace/PresentBar';
+import { SelectDrawer } from '../editor/workspace/SelectDrawer';
+import { ShortcutsDialog } from '../editor/workspace/ShortcutsDialog';
+import { ToolRail } from '../editor/workspace/ToolRail';
+import { toolInfo } from '../editor/workspace/tools';
+import { ViewsDrawer } from '../editor/workspace/ViewsDrawer';
+import { WindowsDrawer } from '../editor/workspace/WindowsDrawer';
 import { ImportList } from '../import/ImportList';
-import { RendersPanel } from '../render/RendersPanel';
 import { ImportPanel } from '../import/ImportPanel';
 import { ImportSummary } from '../import/ImportSummary';
 import { SyncPanel } from '../import/SyncPanel';
-import { CategoryPanel } from '../viewer/CategoryPanel';
+import { RendersPanel } from '../render/RendersPanel';
 import { defaultVisibility, type CategoryVisibility } from '../viewer/categories';
-
-type SideTab = 'design' | 'parts' | 'media' | 'info';
-const SIDE_TABS: { id: SideTab; label: string; icon: LucideIcon }[] = [
-  { id: 'design', label: 'Design', icon: FileUp },
-  { id: 'parts', label: 'Parts', icon: Boxes },
-  { id: 'media', label: 'Media', icon: Images },
-  { id: 'info', label: 'Info', icon: Info },
-];
 
 // Loaded when first opened: the photoreal renderer (WebGPU, path tracer) is large.
 const VideoDialog = lazy(() =>
@@ -49,7 +43,13 @@ const RenderDialog = lazy(() =>
   import('../render/RenderDialog').then((module) => ({ default: module.RenderDialog })),
 );
 
-/** One project: import designs, pick a version, edit it in 3D. */
+const Loading = () => (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 text-sm text-on-dark">
+    Loading…
+  </div>
+);
+
+/** One project: the 3D workspace — tools on the left, the room in the middle, settings on the right. */
 export function ProjectPage() {
   const { projectId = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,6 +57,8 @@ export function ProjectPage() {
   const me = useCurrentUser();
   const [renderOpen, setRenderOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [notice, setNotice] = useState<{ version: number; warnings: string[] } | null>(null);
 
   // Selected version: ?import=<id>, otherwise the newest one that converted.
   const requestedId = searchParams.get('import');
@@ -74,22 +76,23 @@ export function ProjectPage() {
     });
   }
 
-  // Load the saved editor choices of the selected version into the editor.
+  // Load the saved work of the selected version into the editor.
   const scene = useScene(selected?.id ?? null);
   const editorImportId = useEditorStore((state) => state.importId);
   const loadScene = useEditorStore((state) => state.load);
-  const selectedPartCount = useEditorStore((state) => state.selected.length);
-  const panel = useEditorStore((state) => state.panel);
+  const tool = useEditorStore((state) => state.tool);
+  const drawerOpen = useEditorStore((state) => state.drawerOpen);
+  const setDrawerOpen = useEditorStore((state) => state.setDrawerOpen);
+  const openTool = useEditorStore((state) => state.openTool);
+  const presenting = useEditorStore((state) => state.presenting);
+  const setPresenting = useEditorStore((state) => state.setPresenting);
   const setMode = useEditorStore((state) => state.setMode);
+  const inspectorOpen = useEditorStore(
+    (state) => state.selected.length > 0 || itemExists(state, state.selectedItem),
+  );
   useEffect(() => {
     if (selected && scene.data?.importId === selected.id && editorImportId !== selected.id) {
-      loadScene(
-        selected.id,
-        scene.data.data.materials,
-        scene.data.data.lighting,
-        scene.data.data.furniture,
-        scene.data.data.views,
-      );
+      loadScene(selected.id, scene.data.data);
     }
   }, [selected, scene.data, editorImportId, loadScene]);
   const editorReady = Boolean(selected) && editorImportId === selected?.id;
@@ -97,8 +100,8 @@ export function ProjectPage() {
   // Company libraries and remembered choices.
   const materials = useMaterials();
   const furniture = useFurniture();
-  const setFurnitureLibrary = useEditorStore((state) => state.setFurnitureLibrary);
   const aliases = useAliases();
+  const setFurnitureLibrary = useEditorStore((state) => state.setFurnitureLibrary);
   const setLibrary = useEditorStore((state) => state.setLibrary);
   const setAliases = useEditorStore((state) => state.setAliases);
   useEffect(() => {
@@ -112,9 +115,16 @@ export function ProjectPage() {
   }, [furniture.data, setFurnitureLibrary]);
 
   const { status: saveStatus, retry: retrySave } = useSceneAutosave();
-  useEditorShortcuts();
+  const visibleKeys = useCallback(() => {
+    const model = useEditorStore.getState().model;
+    return model
+      ? Object.values(model.parts)
+          .filter((part) => isPartVisible(part, visibility))
+          .map((part) => part.key)
+      : [];
+  }, [visibility]);
+  useEditorShortcuts({ visibleKeys, onShowShortcuts: () => setShortcutsOpen(true) });
   const [resetToken, setResetToken] = useState(0);
-  const [sideTab, setSideTab] = useState<SideTab>('design');
 
   const changeMode = (mode: CameraMode) => {
     setMode(mode);
@@ -130,7 +140,36 @@ export function ProjectPage() {
     useEditorStore.getState().requestView(view);
   };
 
+  /** Straight down onto the room (Orbit). */
+  const topView = () => {
+    const model = useEditorStore.getState().model;
+    if (!model) return;
+    const center: [number, number, number] = [
+      (model.roomMin[0] + model.roomMax[0]) / 2,
+      model.floorY,
+      (model.roomMin[2] + model.roomMax[2]) / 2,
+    ];
+    const span = Math.max(model.roomMax[0] - model.roomMin[0], model.roomMax[2] - model.roomMin[2]);
+    goToView({
+      id: 'top',
+      name: 'Top',
+      mode: 'orbit',
+      position: [center[0], model.roomMax[1] + span * 1.2, center[2] + 0.01],
+      target: center,
+      fovDeg: 50,
+    });
+  };
+
   const selectImport = (id: string) => setSearchParams({ import: id }, { replace: true });
+  const onImported = (result: ImportSummaryData) => {
+    selectImport(result.id);
+    const warnings = result.report?.warnings ?? [];
+    setNotice(
+      warnings.length > 0 || result.status === 'FAILED'
+        ? { version: result.version, warnings: result.error ? [result.error] : warnings }
+        : null,
+    );
+  };
 
   if (isPending) return <p className="p-6 text-sm text-neutral-500">Loading project…</p>;
   if (error || !project) {
@@ -144,139 +183,175 @@ export function ProjectPage() {
     );
   }
 
-  return (
-    <div className="flex h-full">
-      <aside className="flex w-80 shrink-0 flex-col border-r border-neutral-200 bg-white">
-        <div className="border-b border-neutral-200 px-4 pt-3 pb-3">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-neutral-900"
-          >
-            <ArrowLeft size={13} />
-            Projects
-          </Link>
-          <h1
-            className="mt-1.5 truncate text-base font-semibold text-neutral-900"
-            title={project.name}
-          >
-            {project.name}
-          </h1>
-          <p className="truncate text-xs text-neutral-500">
-            {project.customerName ?? 'No customer'}
-            {selected && ` · v${selected.version}`}
-          </p>
-        </div>
+  const importPanel = (
+    <ImportPanel
+      projectId={project.id}
+      hasImports={project.imports.length > 0}
+      onImported={onImported}
+    />
+  );
 
-        <div className="grid grid-cols-4 gap-1 border-b border-neutral-200 p-2">
-          {SIDE_TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setSideTab(id)}
-              className={cx(
-                'flex flex-col items-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition',
-                sideTab === id
-                  ? 'bg-accent-soft text-accent'
-                  : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900',
-              )}
-            >
-              <Icon size={16} />
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
-          {sideTab === 'design' && (
-            <>
-              <ImportPanel
-                projectId={project.id}
-                hasImports={project.imports.length > 0}
-                onImported={(result) => selectImport(result.id)}
-              />
-              <ImportList
-                imports={project.imports}
-                selectedId={selected?.id ?? null}
-                onSelect={selectImport}
-              />
-            </>
-          )}
-          {sideTab === 'parts' &&
-            (selected?.report ? (
-              <CategoryPanel
-                categories={selected.report.categories}
-                visibility={visibility}
-                onChange={setVisibility}
-                onReset={() => selected.report && setVisibility(defaultVisibility(selected.report))}
-              />
-            ) : (
-              <p className="text-xs text-neutral-500">Import a design to see its parts.</p>
-            ))}
-          {sideTab === 'media' && <RendersPanel projectId={project.id} showEmpty />}
-          {sideTab === 'info' &&
-            (selected?.report ? (
-              <>
-                <SyncPanel projectId={project.id} imports={project.imports} selected={selected} />
-                <ImportSummary report={selected.report} />
-              </>
-            ) : (
-              <p className="text-xs text-neutral-500">Import a design to see its details.</p>
-            ))}
-        </div>
-      </aside>
-
-      <main className="@container relative min-w-0 flex-1">
-        {!selected && (
-          <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-            <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-500">
-              <Box size={30} strokeWidth={1.5} />
-            </span>
-            <p className="mt-4 text-base font-medium text-neutral-900">No design yet</p>
-            <p className="mt-1 max-w-sm text-sm text-neutral-500">
-              Import the Cabinet Vision COLLADA export (Design tab on the left) to see the room in
-              3D.
-            </p>
-          </div>
-        )}
-        {selected && scene.error && (
-          <div className="flex h-full items-center justify-center p-6 text-center text-sm text-red-600">
-            {scene.error.message}
-          </div>
-        )}
-        {selected && !scene.error && !editorReady && (
-          <div className="flex h-full items-center justify-center gap-2 p-6 text-sm text-neutral-500">
-            <Loader2 size={16} className="animate-spin" />
-            Loading the design…
-          </div>
-        )}
-        {selected && editorReady && (
+  const drawers: Record<ToolId, ReactNode> = {
+    select: (
+      <SelectDrawer
+        report={selected?.report ?? null}
+        visibility={visibility}
+        onVisibilityChange={setVisibility}
+        onVisibilityReset={() =>
+          selected?.report && setVisibility(defaultVisibility(selected.report))
+        }
+      />
+    ),
+    materials: <MaterialsDrawer />,
+    furniture: <FurnitureDrawer />,
+    ceiling: <CeilingDrawer />,
+    windows: <WindowsDrawer />,
+    lighting: <LightingDrawer />,
+    views: <ViewsDrawer onGoToView={goToView} />,
+    media: <RendersPanel projectId={project.id} showEmpty />,
+    project: (
+      <>
+        {importPanel}
+        <ImportList
+          imports={project.imports}
+          selectedId={selected?.id ?? null}
+          onSelect={selectImport}
+        />
+        {selected?.report && (
           <>
-            <EditorCanvas
-              url={importModelUrl(selected.id)}
-              visibility={visibility}
-              resetToken={resetToken}
-            />
-            <EditorToolbar
-              saveStatus={saveStatus}
-              onRetrySave={retrySave}
-              onModeChange={changeMode}
-              onResetView={() => setResetToken((token) => token + 1)}
-              onGoToView={goToView}
-              onRender={() => setRenderOpen(true)}
-              onVideo={() => setVideoOpen(true)}
-            />
+            <SyncPanel projectId={project.id} imports={project.imports} selected={selected} />
+            <ImportSummary report={selected.report} />
           </>
         )}
-      </main>
+      </>
+    ),
+  };
+  const info = toolInfo(tool);
+  // Without a design only the project tools make sense.
+  const drawerTool: ToolId = editorReady || tool === 'media' ? tool : 'project';
+  const drawerInfo = toolInfo(drawerTool);
+
+  return (
+    <div className="flex h-full flex-col">
+      {!presenting && (
+        <EditorTopBar
+          projectName={project.name}
+          customerName={project.customerName}
+          imports={project.imports}
+          selectedId={selected?.id ?? null}
+          onSelectImport={selectImport}
+          onImportNew={() => openTool('project')}
+          saveStatus={saveStatus}
+          onRetrySave={retrySave}
+          ready={editorReady}
+          onPresent={() => setPresenting(true)}
+          onVideo={() => setVideoOpen(true)}
+          onRender={() => setRenderOpen(true)}
+        />
+      )}
+      <div className="flex min-h-0 flex-1">
+        {!presenting && <ToolRail onShowShortcuts={() => setShortcutsOpen(true)} />}
+        {!presenting && drawerOpen && (
+          <aside className="flex w-80 shrink-0 flex-col border-r border-neutral-200 bg-white">
+            <div className="flex items-start justify-between gap-2 border-b border-neutral-200 px-4 py-3">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-neutral-900">{drawerInfo.label}</h2>
+                <p className="text-xs text-neutral-500">{drawerInfo.description}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                title="Fold the panel away (click the tool again to open it)"
+                className="rounded-lg p-1 text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-900"
+              >
+                <ChevronsLeft size={16} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+              {drawers[drawerTool]}
+            </div>
+          </aside>
+        )}
+
+        <main
+          className="@container relative min-w-0 flex-1 bg-canvas"
+          onDragOver={(event) => {
+            if (!isItemDrag(event)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={(event) => {
+            const payload = readDragPayload(event);
+            if (!payload) return;
+            event.preventDefault();
+            dropAt(payload, event.clientX, event.clientY);
+          }}
+        >
+          {!selected && (
+            <div className="flex h-full flex-col items-center justify-center p-6">
+              <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-500">
+                <Box size={30} strokeWidth={1.5} />
+              </span>
+              <p className="mt-4 text-base font-medium text-neutral-900">No design yet</p>
+              <p className="mt-1 mb-5 max-w-sm text-center text-sm text-neutral-500">
+                Bring in the Cabinet Vision export to see the room in 3D.
+              </p>
+              <div className="w-full max-w-sm">{importPanel}</div>
+            </div>
+          )}
+          {selected && scene.error && (
+            <div className="flex h-full items-center justify-center p-6 text-center text-sm text-red-600">
+              {scene.error.message}
+            </div>
+          )}
+          {selected && !scene.error && !editorReady && (
+            <div className="flex h-full items-center justify-center gap-2 p-6 text-sm text-neutral-500">
+              <Loader2 size={16} className="animate-spin" />
+              Loading the design…
+            </div>
+          )}
+          {selected && editorReady && (
+            <>
+              <EditorCanvas
+                url={importModelUrl(selected.id)}
+                visibility={visibility}
+                resetToken={resetToken}
+              />
+              {!presenting && <Inspector visibility={visibility} />}
+              {!presenting && (
+                <CameraDock
+                  onModeChange={changeMode}
+                  onResetView={() => setResetToken((token) => token + 1)}
+                  onTopView={topView}
+                  inspectorOpen={inspectorOpen}
+                />
+              )}
+              {presenting && <PresentBar onGoToView={goToView} onModeChange={changeMode} />}
+            </>
+          )}
+          {notice && !presenting && (
+            <ImportNotice
+              version={notice.version}
+              warnings={notice.warnings}
+              onDetails={() => openTool('project')}
+              onClose={() => setNotice(null)}
+            />
+          )}
+          {!presenting && !drawerOpen && editorReady && (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="absolute top-3 left-3 z-10 rounded-xl border border-neutral-200 bg-white/90 px-3 py-1.5 text-xs font-medium text-neutral-700 shadow-pop backdrop-blur-md hover:text-neutral-900"
+              title="Open the panel of the current tool"
+            >
+              {info.label} panel
+            </button>
+          )}
+        </main>
+      </div>
 
       {editorReady && videoOpen && selected && (
-        <Suspense
-          fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 text-sm text-white">
-              Loading…
-            </div>
-          }
-        >
+        <Suspense fallback={<Loading />}>
           <VideoDialog
             projectId={project.id}
             projectName={project.name}
@@ -288,13 +363,7 @@ export function ProjectPage() {
         </Suspense>
       )}
       {editorReady && renderOpen && selected && (
-        <Suspense
-          fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 text-sm text-white">
-              Loading…
-            </div>
-          }
-        >
+        <Suspense fallback={<Loading />}>
           <RenderDialog
             projectId={project.id}
             projectName={project.name}
@@ -305,11 +374,45 @@ export function ProjectPage() {
           />
         </Suspense>
       )}
-      {editorReady && panel === 'lighting' && <LightingPanel />}
-      {editorReady && panel === 'furniture' && <FurniturePanel />}
-      {editorReady && panel === 'parts' && selectedPartCount > 0 && (
-        <PartInspector visibility={visibility} />
-      )}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+    </div>
+  );
+}
+
+/** Shown after an import with problems (e.g. missing texture pictures) — not hidden in a tab. */
+function ImportNotice({
+  version,
+  warnings,
+  onDetails,
+  onClose,
+}: {
+  version: number;
+  warnings: string[];
+  onDetails: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="absolute top-3 left-1/2 z-20 w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 rounded-xl border border-amber-200 bg-amber-50 p-3 shadow-pop">
+      <div className="flex items-start gap-2 text-xs text-amber-700">
+        <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="font-semibold">Version {version} imported — please check:</p>
+          {warnings.slice(0, 3).map((warning) => (
+            <p key={warning}>{warning}</p>
+          ))}
+          <button type="button" onClick={onDetails} className={cx('font-medium underline')}>
+            Import report
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded p-0.5 hover:bg-amber-100"
+          aria-label="Close"
+        >
+          <X size={14} />
+        </button>
+      </div>
     </div>
   );
 }

@@ -20,6 +20,7 @@ interface EffectBuilder {
   id: string;
   params: Map<string, EffectParam>;
   diffuseColor: [number, number, number, number] | null;
+  emissionColor: [number, number, number, number] | null;
   diffuseTexture: string | null;
   transparent: boolean;
 }
@@ -116,6 +117,7 @@ export function parseCollada(xml: string): ColladaDocument {
           id: attrs.id ?? '',
           params: new Map(),
           diffuseColor: null,
+          emissionColor: null,
           diffuseTexture: null,
           transparent: false,
         };
@@ -141,7 +143,9 @@ export function parseCollada(xml: string): ColladaDocument {
         }
         break;
       case 'color':
-        if (effect && channel === 'diffuse' && up === 'diffuse') capture();
+        if (effect && (channel === 'diffuse' || channel === 'emission') && up === channel) {
+          capture();
+        }
         break;
       case 'texture':
         if (effect && channel === 'diffuse') effect.diffuseTexture = attrs.texture ?? null;
@@ -326,9 +330,10 @@ export function parseCollada(xml: string): ColladaDocument {
         channel = null;
         break;
       case 'color':
-        if (effect && text !== null && channel === 'diffuse') {
+        if (effect && text !== null && (channel === 'diffuse' || channel === 'emission')) {
           const [r = 1, g = 1, b = 1, a = 1] = parseNumbers(text);
-          effect.diffuseColor = [r, g, b, a];
+          if (channel === 'diffuse') effect.diffuseColor = [r, g, b, a];
+          else effect.emissionColor = [r, g, b, a];
         }
         break;
       case 'effect':
@@ -456,6 +461,7 @@ export function parseCollada(xml: string): ColladaDocument {
     doc.effects.set(builder.id, {
       id: builder.id,
       diffuseColor: builder.diffuseColor,
+      emissionColor: builder.emissionColor,
       diffuseImageId,
       samplerSize,
       transparent: builder.transparent,
