@@ -69,10 +69,10 @@ export async function writeGlb(input: GlbInput): Promise<Uint8Array> {
 
     const info = materialId ? input.materials.get(materialId) : undefined;
     const texture = textureFor(info?.imageId ?? null);
-    // A texture that could not be found falls back to light grey.
+    // A texture that could not be found falls back to the colour stored with the material.
     const srgb = info
       ? info.imageId && !texture
-        ? [0.8, 0.8, 0.8]
+        ? info.fallbackSrgb
         : info.colorSrgb
       : [0.8, 0.8, 0.8];
     const transparent = info?.transparent ?? false;

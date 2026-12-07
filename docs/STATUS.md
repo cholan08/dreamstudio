@@ -1,27 +1,56 @@
 # Project Status
 
-**Last updated:** 2026-12-04 (Session 14)
+**Last updated:** 2026-12-07 (Railway MCP)
 
 ## Where we are
 
-**Phase:** v1 development (local) · **Built, waiting for the developer's check:** M2 Editor · M3 Materials · M4 Lighting · M5 Furniture · M7 Videos
+**Phase:** v1 development (local) · **Built, waiting for the developer's check:** M2 Editor · M3 Materials · M4 Lighting · M5 Furniture · M7 Videos · **Session 15: new 3D workspace + the client's feedback list** (branch `workspace-v2`, committed and pushed; not merged into `main`)
 
-| Milestone                 | Status                                                                                                                                                                                                                           |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Planning                  | Done                                                                                                                                                                                                                             |
-| M0 — Setup + learning     | Code setup done; Three.js learning continues                                                                                                                                                                                     |
-| M1 — Import               | **Done locally** — import, projects, versions, login. R2 + deployment moved to Hosting                                                                                                                                           |
-| **M2 — Editor**           | **In progress** — first version built (camera modes, select, materials, undo, autosave); developer to try it                                                                                                                     |
-| **M3 — Materials**        | **Built** — library, Materials page, library in the editor, remembered choices, 25 starter CC0 materials. Client's real materials to add later                                                                                   |
-| **M4 — Lighting**         | **Built** — environment presets, sun with shadows, ceiling lights, LED strips, exposure; brightness levels need tuning by eye                                                                                                    |
-| **M5 — Furniture**        | **Built** — model library (Furniture page), 28 starter CC0 models, place by clicking, move / turn, duplicate, remove, saved per version                                                                                          |
-| **M6 — Photoreal images** | **Works** (developer checked) — saved views, path tracer + denoiser (WebGPU), HD / 2K / 4K, room light, auto brightness, watermark, images saved per project                                                                     |
-| **M7 — Videos**           | **Built** — camera path through saved views, preview, MP4 (H.264), intro / outro, logo; **Quick** (live view) and **Photoreal** (path traced) looks; Company settings page                                                       |
-| **M8 — Sync + launch**    | **Re-import sync built** (materials matched part by part by ID or place + size; lighting, furniture, views copied; report; manual copy). Launch part = Hosting + client testing                                                  |
-| **Hosting**               | **In progress** — Railway project `dreamstudio` (Singapore, https://dreamstudio.xenoware.in) builds from branch `railway-hosting`; server also serves the client; files on a Railway Volume. Waiting for the developer's secrets |
-| Phase 2 — AI features     | After v1                                                                                                                                                                                                                         |
+| Milestone                 | Status                                                                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planning                  | Done                                                                                                                                                                                                                                              |
+| M0 — Setup + learning     | Code setup done; Three.js learning continues                                                                                                                                                                                                      |
+| M1 — Import               | **Done locally** — import, projects, versions, login. R2 + deployment moved to Hosting                                                                                                                                                            |
+| **M2 — Editor**           | **In progress** — first version built (camera modes, select, materials, undo, autosave); developer to try it                                                                                                                                      |
+| **M3 — Materials**        | **Built** — library, Materials page, library in the editor, remembered choices, 25 starter CC0 materials. Client's real materials to add later                                                                                                    |
+| **M4 — Lighting**         | **Built** — environment presets, sun with shadows, ceiling lights, LED strips, exposure. **Session 15:** moods, switches + dimmers, 8 fixtures, cabinet lighting in one click, colour LEDs; brightness needs tuning by eye                        |
+| **M5 — Furniture**        | **Built** — model library (Furniture page), 28 starter CC0 models, place by clicking, move / turn, duplicate, remove, saved per version                                                                                                           |
+| **M6 — Photoreal images** | **Works** (developer checked) — saved views, path tracer + denoiser (WebGPU), HD / 2K / 4K, room light, auto brightness, watermark, images saved per project                                                                                      |
+| **M7 — Videos**           | **Built** — camera path through saved views, preview, MP4 (H.264), intro / outro, logo; **Quick** (live view) and **Photoreal** (path traced) looks; Company settings page                                                                        |
+| **M8 — Sync + launch**    | **Re-import sync built** (materials matched part by part by ID or place + size; lighting, furniture, views copied; report; manual copy). Launch part = Hosting + client testing                                                                   |
+| **Hosting**               | **Live for testing** (checked 2026-12-05) — https://dreamstudio.xenoware.in answers, database connected, first setup done. Railway (Singapore); server also serves the client; files on a Railway Volume. Hosting + Sentry are merged into `main` |
+| **Client feedback (S15)** | **Built** on branch `workspace-v2` — new workspace, whole-cabinet selection, doors open / close, false ceilings, windows + outside view, wall panels, furniture editing, 3D Warehouse import, COLLADA import fixes                                |
+| Phase 2 — AI features     | After v1                                                                                                                                                                                                                                          |
 
 ## What works today
+
+### New in Session 15 (branch `workspace-v2`) — from the client's feedback list
+
+- **Workspace** (our own design): top bar (back, project, **version switcher**, undo / redo, save status, **Present**, Video, Photoreal image) · **tool rail** on the left, the active tool marked in the accent colour (Select, Materials, Furniture, Ceiling, Walls, Lighting, Views, Media, Project; keys 1–7) · the tool's **drawer** beside it (click the tool again to fold it away) · **inspector** on the right for whatever is selected · **camera dock** at the bottom (Orbit, Walk, **Top**, start view, zoom − / +) with a **line of instructions** for the current situation · **Keys** window (all shortcuts, also `?`).
+- **Selecting:** click = one part · **Ctrl+click = the whole cabinet** · Shift+click = add / remove · **Ctrl+A** = everything visible. Select drawer: **Base units, Wall units, base / wall doors, base / wall bodies, Handles, Countertops, Appliances, Walls, Floor**. Inspector of a cabinet: "Only doors / body / handles" chips. Sample kitchen: 25 units found (10 base, 9 wall, 4 appliances, 2 countertops).
+- **Doors open / close** (with their handles): double-click a door, **O**, the inspector button, or Open all / Close all. Hinge side from the handle; a handle at the bottom middle of a wall cabinet = flap; at the top middle of a low front = drawer. 38 doors in the sample kitchen. Live only (not saved), but photoreal images and videos show them as they are.
+- **Materials drawer:** library (search name, decor code, brand), the design's own materials, colours — **click** to give the selection a material, or **drag** onto any part.
+- **Furniture:** drag a model from the drawer into the room (or click, then click); **drag a selected piece straight across the floor**; move handle with all arrows (red / blue = floor, green = up), also in **Walk** mode; **size %**; **change each material of the model** (colour or library material); Delete / Duplicate buttons on the inspector and in the "In this room" list.
+- **Add a 3D model (admins), incl. 3D Warehouse:** Furniture drawer or Furniture page → **Add model** → "3D Warehouse" (steps + link: download **Collada File**, paste the page address, drop the ZIP) or "A file" (GLB, glTF, COLLADA .dae / .zip, OBJ + MTL, FBX). Converted to GLB **in the browser**, size corrected (inches / centimetres), preview picture made, name and category guessed; source + licence filled in for 3D Warehouse. SketchUp `.skp` cannot be read (download COLLADA instead).
+- **False ceilings (Ceiling tool):** templates **Flat**, **Border with cove light**, **Two-step tray**, **Wooden slats** → click in the room (or drag in). Board ceilings fill the room **between the walls** — or only its free part when another ceiling covers the rest; a template clicked **on a ceiling** changes that ceiling (never two on top of each other — that drew flickering stripes, fixed 2026-12-05); inspector: template, width, depth, drop, border / slat width, gap, **Fit to room**, finish (colour or library material), **cove light** (on / off, lm/m, colour temperature). From outside (Orbit) they show see-through while being edited; in Walk they are solid.
+- **Walls tool:** **windows** (Casement, Sliding, Picture window, French door) → click a wall: the **opening is cut into the wall** (three-bvh-csg), frame, panes, glass, inside sill; slide along the wall / up and down; width, height, height above floor, panes, frame finish, Turn around. **Wall panels** (Flat, Fluted, Wooden slats, Wainscoting) → click a wall; width, height, height above floor, finish; Ctrl+D copies one along the wall. **View outside:** Garden, City, Sea, Hills, Evening, Night (CC0 panoramas from Poly Haven in `apps/client/public/outside/`), turn, brightness — a glowing sphere around the room, so it also lights photoreal images. The first window switches it on (Garden).
+- **Present mode** (P): full screen, only the room; saved views as buttons, Walk in / Outside view, Open / Close doors, **Lights** (moods + switches + dimmers, live in front of the customer), Exit (Esc).
+- **Lighting tool** (redone, later in Session 15):
+  - **Mood** — one click: **Morning**, **Day** (sun, lights off), **Evening** (sunset, warm lights on, ceiling at 60 %), **Night** (dark sky, every light on). Sets sky, sun, exposure, switches and the view outside (evening / night panoramas; the chosen daytime one comes back).
+  - **Switches** — one per group: Ceiling lights, Pendants, Cove lights, Wall lights, Lamps, Under wall units, Above wall units, Inside cabinets, Toe-kick; on / off + dimmer. Saved with the version.
+  - **Add a light** — Round / Square downlight, Surface spot, Track spots, Pendant, Wall light, Floor lamp, Table lamp: click in the room or drag in. Ceiling lights go under a false ceiling where there is one; a click on a wall puts them just inside it. Wall lights go on the clicked wall at that height.
+  - **Cabinet lighting** — **Light this room for me** (downlights about 1.5 m apart, LED under every wall unit, toe-kick LED under every base unit, cove lights on), or one kind at a time: Under / Above wall units, Toe-kick, Inside selected cabinets (Ctrl+click them first).
+  - **Inspector** for a light: style (pendant dome / globe / cone / drum, wall up-down / sconce, floor / table lamp, LED under / above / inside / toe-kick), size, height, shade colour, track length / spots / aim, beam, brightness, its group's switch, **Warm / Neutral / Cool** or a **colour LED** (8 colours or any). Cove lights of false ceilings get colours too.
+  - Live-view lights no longer shine through walls onto the outside (e.g. the floor's edge). Opaque pendant shades light downward only.
+  - Checked in headless Chrome (test company deleted): Light this room for me (9 downlights, 9 under-cabinet, 10 toe-kick strips in the sample kitchen), Night / Evening, switches and dimmers (also in Present mode), pendant, track, wall light, floor lamp, blue LED.
+- **Zoom:** scroll zooms **towards the mouse pointer** (Orbit); in Walk the wheel steps forward / back; − / + buttons.
+- **Loading:** progress bar while the 3D model downloads; import shows **Read → Pack → Upload % → Convert**.
+- **COLLADA import (#18):** the export folder can be **dropped** onto the import panel (or chosen); only the pictures the design uses are packed; **missing pictures are listed before upload**; several `.dae` in a folder → choose one; a loose `.dae` gets a clear warning ("Choose the folder" / "Import without pictures"). Server: **BMP and TGA** textures are converted to PNG; unreadable ones (TIFF, GIF) are named in a warning; a missing texture shows the material's stored colour where Cabinet Vision gives one. After an import with problems, a **notice** appears over the 3D view (not only in the report).
+- Re-import sync also copies **ceilings, windows, wall panels and the view outside** (shown in "From earlier versions").
+- Checked end to end in headless Chrome with a temporary test company (deleted afterwards): import, Ctrl+click, doors, ceiling (Orbit + Walk, cove light), window cut + garden view, 3D Warehouse-style COLLADA table (inches, Z up, texture) → library → placed → dragged → material changed, base-unit doors recoloured, loose `.dae` warning + notice, re-import sync, present mode, shortcuts, wall panel.
+- Tests: **198** (169 client, 29 importer); type-check and client build pass.
+
+### Before Session 15
 
 - `pnpm dev` starts the client (http://localhost:5173) and the server (http://localhost:3000/api).
 - **Login:** first run shows a one-time setup page (company name + first admin). Then sign-in with email + password; public sign-up is off. Every page and API route requires login.
@@ -60,7 +89,7 @@
   - **Room light** and **Auto brightness** (on by default) keep closed rooms from coming out dark.
 - **Company page (admins):** company name, **brand colour**, **logo** (PNG / JPG / WebP), intro line and outro line, with a live preview of the video intro. Images and videos put the logo in the corner (company name when there is no logo).
 - **Walkthrough videos (M7, Quick):** toolbar **Video** → choose saved views in order (at least two), seconds per move, size HD / 2K / 4K, shape wide / square / portrait, intro, outro, logo in the corner. **Preview** plays it in the window; **Make video** records every frame (30 per second) and saves an **MP4 (H.264)** — download it, and it is saved to the project's list.
-- **COLLADA (client's standard export):** "Choose export folder (COLLADA)" uploads the folder Cabinet Vision wrote (the `.dae` + `images/`): the browser packs it into a ZIP with all textures. A loose `.dae` is accepted too (textures grey, with a warning). Checked with the sample kitchen: folder 12 / 12 textures, same 2318 parts and size as the `.vok`.
+- **COLLADA (client's standard export):** "Choose export folder (COLLADA)" uploads the folder Cabinet Vision wrote (the `.dae` + `images/`): the browser packs it into a ZIP with all textures. A loose `.dae` is accepted too (no textures, with a warning — improved in Session 15). Checked with the sample kitchen: folder 12 / 12 textures, same 2318 parts and size as the `.vok`.
 - **3D DXF import:** projects can be imported as a Cabinet Vision 3D DXF (in addition to ZIP / .vok). Parts come from the polyface meshes, materials from the layer names (e.g. `18mm - 6467 SF / 16mm MR / 6467 SF`); connectors (minifix, dowels) and "Ignore this plate" are hidden; hinges, banding, boards and walls are categories. No textures — decors come from the library by code. The gowtham DXF imports in about 2 s (1457 parts, 3.12 × 2.40 × 2.12 m).
 - **Decor codes:** library materials have a **decor code** and **brand**; a part whose Cabinet Vision material or DXF layer contains the code (e.g. "6467 SF") shows that material automatically ("Matched by decor code" in the part panel). Remembered choices still win.
 - **Catalogue import:** Materials page → **Add many from a catalogue**: pick many decor images; code and name come from the file names ("6467 SF - Walnut Natural.jpg"); brand, category, sheet size (1220 × 2440 mm), source and licence once for all; big images are shrunk to 2048 px; codes already in the library are skipped.
@@ -71,6 +100,14 @@
 
 ## Next steps (in order)
 
+- **Session 15 — developer:**
+  1. **Restart `pnpm dev`** — new packages (`@sentry/*` from GitHub's `main`, `three-bvh-csg`). Local `main` was fast-forwarded to GitHub (Session 14 work) before this session.
+  2. Try the new workspace on branch `workspace-v2` in Chrome / Edge with the client's real kitchen: Ctrl+click a cabinet, Select groups, doors (hinge sides right?), ceiling templates in Walk mode, a window and a wall panel, the view outside, Add model → 3D Warehouse (a real download), Present mode.
+  3. **Photoreal image + video** with a window, a false ceiling and the view outside (not testable in headless Chrome — no WebGPU): does the outside view light the room, is the glass right, does the cove light glow?
+  4. **Lighting:** Lighting tool → **Light this room for me**, then each mood, the switches / dimmers, a pendant over the island, a wall light, a colour LED; Present → **Lights**. Then a **Night photoreal image**: are the downlights, pendants and LED strips about as bright as in the live view? If not, tune `LUMEN_SCALE` (`apps/client/src/features/editor/lighting.ts`).
+  5. **#18:** ask the client for **the COLLADA export folder that "did not read correctly"** (copy it into `samples/`). The sample kitchen reads correctly; the "raw" look comes from importing the `.dae` without its images folder — now warned before and after upload.
+  6. Open the pull request (`workspace-v2` → `main`) on GitHub as `cholan08`; merge it when happy.
+- **Hosting — checked 2026-12-05:** the site answers on https://dreamstudio.xenoware.in (and the Railway address), the database is connected and first setup is done; `railway-hosting` and Sentry (PRs #1–#4) are merged into `main`. Left: make Railway deploy from `main`; `SENTRY_AUTH_TOKEN` if not added yet; materials / furniture on the live site. The Session 14 steps below are kept for reference.
 - **Hosting (Session 14) — developer:**
   1. Neon: create a branch `staging` (schema only if offered); copy its **pooled** connection string.
   2. Railway → project `dreamstudio` → service → Variables: add `DATABASE_URL` (staging) and `BETTER_AUTH_SECRET` (new random, 32+ characters). Railway redeploys; migrations run before start.
@@ -144,22 +181,33 @@
 - **Photoreal images:** the developer's first try (2026-11-30) showed WebGPU works on their computer but stopped at the environment step (a library helper needs a shader piece removed in Three.js 0.187) — replaced with our own converter; next try is the real test. Images need WebGPU (Chrome / Edge); other browsers show a message.
 - Photoreal images are physically lit: a closed room (walk view, ceiling shown) only gets light through openings. **Room light** + **Auto brightness** (on by default) keep images from coming out dark; their strength (`ROOM_LIGHT_RADIANCE` in `renderLighting.ts`) still needs tuning by eye. Real interiors also need enough ceiling lights.
 - Photoreal images: very bright small lights may leave a few bright dots at Draft quality. Glass and hidden parts follow the live view's visibility settings.
-- Furniture does not snap to walls or cabinets yet and can overlap them; the move handle works in Orbit mode only (in Walk mode use the panel).
-- Furniture keeps the materials of its model file (cannot be changed yet). Poly Haven's starter models are mostly classic / rustic in style — the client's own models come later.
+- Furniture does not snap to walls or cabinets yet and can overlap them. Poly Haven's starter models are mostly classic / rustic in style — the client's own models come later.
+- **Cabinets and doors are found from Cabinet Vision's names and assembly nesting** (Room → Wall → run → cabinet; `_Door_Door_`, `_Widget_` for handles). Checked on the sample kitchen only; other exports (islands, tall units, drawers) may group differently — then Ctrl+click picks a smaller or bigger group, and a door may hinge on the wrong side. DXF imports have no cabinets / doors (no assemblies).
+- Doors open in the live view only (not saved with the version); photoreal images and videos show them as they are at that moment.
+- Windows cut only parts of category `WALL`; a window placed over a Cabinet Vision cabinet does not cut it. The opening's sides use the wall's material. Very complex wall shapes might cut slowly.
+- Wall panels stand 1 mm in front of the wall; they do not cut around windows or sockets (place several panels instead).
+- False ceilings follow the ceiling's visibility: hidden in Orbit unless being edited (then see-through).
+- The view outside is a panorama on a large sphere around the room: fine through windows; from far outside (Orbit) it shows as the background. Pictures are 3072 × 1536 (soft when a window fills a 4K image).
+- 3D Warehouse: no search inside the app (no public API; the terms forbid copying from the site without Trimble's written permission). Models may be used in our designs, images and videos, not passed on as model files. SketchUp `.skp` files cannot be read in the browser — download "Collada File".
+- Model import converts in the browser: very large models (hundreds of MB) may take long or run out of memory; Draco-compressed glTF is not supported.
+- Development only: editing `packages/shared` while the editor is open can reset the editor store through hot reload ("Saving failed", importId null) — reload the page.
 - Re-import sync copies furniture, lights and views as they are (room coordinates): if the room itself moved or changed size a lot, check their positions. Parts that changed size count as new parts (original material).
-- **Lighting is real-time only** (no light bouncing between surfaces): rooms are lit by the environment preset; exact light and shadows come with photoreal images (M6). Only the sun casts shadows (ceiling lights and LED strips do not, for speed). LED strips light through cabinets above them (area lights have no shadows).
+- **Lighting is real-time only** (no light bouncing between surfaces): rooms are lit by the environment preset; exact light and shadows come with photoreal images (M6). Only the sun casts shadows (fixtures and LED strips do not, for speed): lights stop at the walls' outer faces, but inside the room they still shine through cabinets and shelves (e.g. LED strips light through the cabinet above them).
+- Light switches work per group (all ceiling lights together, all toe-kicks together…), not per single light — remove or dim a single light in its inspector instead.
+- "Light this room for me" lights the whole room between the walls; for L-shaped or open-plan rooms check the downlight grid and delete or move lights outside the real ceiling.
+- The live view lights limit depends on three.js's lighting shader code (`roomLightMask.ts`): after a three.js update, `roomLightMask.test.ts` says whether it still fits (if not, lights simply shine through walls again).
 - Brightness of ceiling lights and LED strips uses a scale factor (`LUMEN_SCALE = 0.04`) chosen without seeing the result — may need adjusting by eye.
-- Light helpers (glowing discs / bars) are visible in the live view; they are hidden in photoreal images.
+- LED bars are visible in the live view and hidden in photoreal images; downlight trims, tracks, pendants, wall lights and lamps are real fixtures and show in images too.
 - Imports uploaded before the database (in `apps/server/.data/imports/`) are not in any project — safe to delete.
 - Node 24.13 → `@nestjs/schematics` engine warning. Fix: update Node.
-- Git: first commit `560212e` (2026-11-30, before the client demo) on `main`, local only — no GitHub backup yet.
+- Git: GitHub repository `cholan08/dreamstudio` (origin). Session 15 work is committed and pushed on branch `workspace-v2` (**not merged into `main` yet**).
 
 ## Accounts
 
 | Account                | Status                                         | Needed for                            |
 | ---------------------- | ---------------------------------------------- | ------------------------------------- |
-| Railway Hobby          | Developer has it                               | Server (Hosting phase)                |
+| Railway Hobby          | Developer has it, MCP added                    | Server (Hosting phase)                |
 | Neon                   | Developer has it, connected (dev branch + MCP) | Database                              |
 | Cloudflare (R2, Pages) | Developer has it                               | File storage + client (Hosting phase) |
-| GitHub                 | Not created / unknown                          | Code backup                           |
+| GitHub                 | Developer has it (`cholan08/dreamstudio`)      | Code backup, pull requests            |
 | Anthropic, fal.ai      | Not needed yet                                 | Phase 2 (AI)                          |

@@ -104,6 +104,10 @@ export const importSyncSchema = z.object({
   furniture: z.number().int(),
   lights: z.number().int(),
   views: z.number().int(),
+  /** False ceilings and windows copied (missing in syncs made before Session 15). */
+  ceilings: z.number().int().default(0),
+  windows: z.number().int().default(0),
+  wallPanels: z.number().int().default(0),
   createdAt: z.string(),
 });
 export type ImportSync = z.infer<typeof importSyncSchema>;

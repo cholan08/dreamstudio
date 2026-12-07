@@ -14,12 +14,15 @@ import {
   aliasFor,
   type AliasMap,
   type Assignments,
+  type DoorInfo,
   type ModelInfo,
   type PartInfo,
   type SourceMaterialInfo,
+  type UnitInfo,
 } from './editorStore';
 import { libraryMaterial } from './libraryMaterials';
 import { colorMaterial, highlighted } from './materials';
+import { analyzeUnits, parseCvName, type UnitPart } from './units';
 
 /** What library materials exist and which are remembered, for applyMaterials. */
 export interface MaterialContext {
@@ -38,8 +41,8 @@ const normalMatrix = new Matrix3();
  * projected onto the side of a box it faces most. Upright faces keep "up" as texture up,
  * so library textures (wood grain, tiles) show at their true size and direction.
  */
-export function addWorldUvs(mesh: Mesh): void {
-  const geometry = mesh.geometry as BufferGeometry;
+export function addWorldUvs(mesh: Pick<Mesh, 'matrixWorld'> & { geometry: BufferGeometry }): void {
+  const geometry = mesh.geometry;
   if (geometry.getAttribute('uv1')) return;
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');
@@ -84,6 +87,20 @@ export interface PartIndex {
   sourceMaterials: Map<string, Material>;
   /** Box around everything except hidden manufacturing detail. */
   bounds: Box3;
+  /** Cabinets and other units, by assembly ID. */
+  units: Map<string, UnitInfo>;
+  /** Doors that can open, by assembly ID, with their three.js group. */
+  doors: Map<string, DoorInfo & { object: Object3D }>;
+}
+
+/** Assembly IDs above an object, outermost first (the importer marks assembly nodes). */
+function assemblyPath(object: Object3D): string[] {
+  const path: string[] = [];
+  for (let current = object.parent; current; current = current.parent) {
+    const data = current.userData as { kind?: string; cvNodeId?: string };
+    if (data.kind === 'assembly' && data.cvNodeId) path.push(data.cvNodeId);
+  }
+  return path.reverse();
 }
 
 /** The part (Cabinet Vision node ID) an object belongs to. */
@@ -111,10 +128,23 @@ export function buildPartIndex(root: Object3D): PartIndex {
   const bounds = new Box3();
   const box = new Box3();
   const size = new Vector3();
+  const unitParts: UnitPart[] = [];
+  const assemblies = new Map<string, Object3D>();
 
   root.traverse((object) => {
+    const node = object.userData as { kind?: string; cvNodeId?: string };
+    if (node.kind === 'assembly' && node.cvNodeId) assemblies.set(node.cvNodeId, object);
     const data = object.userData as Partial<ImportedPartInfo>;
     if (data.kind !== 'part' || !data.cvNodeId) return;
+    const name = parseCvName(object.name);
+    unitParts.push({
+      key: data.cvNodeId,
+      category: data.category ?? name.category,
+      type: name.type,
+      hardware: name.hardware,
+      path: assemblyPath(object),
+      hidden: Boolean(data.hiddenByDefault),
+    });
 
     const meshes: Mesh[] = [];
     object.traverse((child) => {
@@ -165,16 +195,38 @@ export function buildPartIndex(root: Object3D): PartIndex {
           : [Math.round(size.x * 1000), Math.round(size.y * 1000), Math.round(size.z * 1000)],
         boundsMin: empty ? [0, 0, 0] : [box.min.x, box.min.y, box.min.z],
         boundsMax: empty ? [0, 0, 0] : [box.max.x, box.max.y, box.max.z],
+        type: name.type,
+        hardware: name.hardware,
       },
     });
   });
 
   if (bounds.isEmpty()) bounds.setFromObject(root);
-  return { parts, sourceMaterials, bounds };
+
+  // Cabinets (for "select the whole unit") and doors (to open them).
+  const analysis = analyzeUnits(unitParts);
+  const units = new Map<string, UnitInfo>();
+  for (const [id, partKeys] of analysis.units) {
+    units.set(id, { id, type: analysis.unitTypes.get(id) ?? null, partKeys });
+  }
+  const doors = new Map<string, DoorInfo & { object: Object3D }>();
+  for (const [id, partKeys] of analysis.doors) {
+    const object = assemblies.get(id);
+    if (!object) continue;
+    const unitId = analysis.unitOf.get(partKeys[0] ?? '') ?? null;
+    doors.set(id, { id, partKeys, unitId, object });
+  }
+  for (const entry of parts.values()) {
+    entry.info.unitId = analysis.unitOf.get(entry.key) ?? null;
+    entry.info.doorId = doors.has(analysis.doorOf.get(entry.key) ?? '')
+      ? (analysis.doorOf.get(entry.key) ?? null)
+      : null;
+  }
+  return { parts, sourceMaterials, bounds, units, doors };
 }
 
 /** Small picture of a texture for the material picker. */
-function texturePreview(image: unknown): string | null {
+export function texturePreview(image: unknown): string | null {
   if (!image) return null;
   try {
     const canvas = document.createElement('canvas');
@@ -187,6 +239,47 @@ function texturePreview(image: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The inside of the room between its walls (x and z), from the wall parts: a thin wall on the
+ * low side of the room limits the inside from below, one on the high side from above.
+ * Falls back to the whole room when the walls do not make sense.
+ */
+export function roomInterior(
+  parts: PartInfo[],
+  roomMin: [number, number, number],
+  roomMax: [number, number, number],
+): { min: [number, number, number]; max: [number, number, number] } {
+  const min: [number, number, number] = [...roomMin];
+  const max: [number, number, number] = [...roomMax];
+  for (const wall of parts) {
+    if (wall.category !== 'WALL' || wall.hiddenByDefault) continue;
+    const sizeX = wall.boundsMax[0] - wall.boundsMin[0];
+    const sizeZ = wall.boundsMax[2] - wall.boundsMin[2];
+    const axis = sizeX < sizeZ ? 0 : 2;
+    // Only straight, thin walls (not long diagonal ones).
+    if (Math.min(sizeX, sizeZ) > 0.6) continue;
+    const middle = (wall.boundsMin[axis] + wall.boundsMax[axis]) / 2;
+    const roomMiddle = (roomMin[axis] + roomMax[axis]) / 2;
+    if (middle < roomMiddle) min[axis] = Math.max(min[axis], wall.boundsMax[axis]);
+    else max[axis] = Math.min(max[axis], wall.boundsMin[axis]);
+  }
+  if (max[0] - min[0] < 0.5 || max[2] - min[2] < 0.5)
+    return { min: [...roomMin], max: [...roomMax] };
+  return { min, max };
+}
+
+/** Top of the imported floor (what people stand on), else the bottom of the room. */
+export function floorTop(index: PartIndex): number {
+  let top = -Infinity;
+  for (const entry of index.parts.values()) {
+    if (entry.info.category === 'FLOOR' && !entry.info.hiddenByDefault) {
+      top = Math.max(top, entry.info.boundsMax[1]);
+    }
+  }
+  // A floor thicker than 10 cm is something else (e.g. a raised platform): use the room's bottom.
+  return Number.isFinite(top) && top - index.bounds.min.y < 0.1 ? top : index.bounds.min.y;
 }
 
 /** Plain data about the model for the panels outside the 3D view. */
@@ -211,14 +304,24 @@ export function modelInfoFromIndex(index: PartIndex): ModelInfo {
   const ceilings = Object.values(parts).filter((part) => part.category === 'CEIL');
   const ceilingY =
     ceilings.length > 0 ? Math.min(...ceilings.map((part) => part.boundsMin[1])) : max.y;
+  const roomMin: [number, number, number] = [min.x, min.y, min.z];
+  const roomMax: [number, number, number] = [max.x, max.y, max.z];
+  const interior = roomInterior(Object.values(parts), roomMin, roomMax);
+  const floorY = floorTop(index);
 
   return {
     parts,
     sourceMaterials,
-    roomMin: [min.x, min.y, min.z],
-    roomMax: [max.x, max.y, max.z],
+    roomMin,
+    roomMax,
+    interiorMin: interior.min,
+    interiorMax: interior.max,
     ceilingY,
-    floorY: min.y,
+    floorY,
+    units: Object.fromEntries(index.units),
+    doors: Object.fromEntries(
+      [...index.doors.values()].map(({ id, partKeys, unitId }) => [id, { id, partKeys, unitId }]),
+    ),
   };
 }
 

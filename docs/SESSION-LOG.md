@@ -275,3 +275,81 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - Sentry with privacy-first settings: no user / IP, cookies, headers, bodies, query values, database data or local variables; no Session Replay. Traces 10 % in production.
 - Neon: production uses its own empty database; local development uses a separate branch (copy of the test data).
+
+---
+
+## Session 15 — 2026-12-05 (new workspace + client feedback)
+
+**Created**
+
+- Local `main` fast-forwarded to GitHub (Session 14); work on branch `workspace-v2`
+- **Workspace** (`features/editor/workspace/`): top bar (version switcher, undo / redo, save, Present, Video, Photoreal), tool rail (active tool marked, keys 1–7), tool drawers, floating inspector, camera dock (Orbit, Walk, Top, start view, zoom) with an instruction line, Keys window, present mode; the app top bar is hidden in the editor; crash page for routes
+- Editor store: one `SceneWork` (assignments, lighting, furniture, views, ceilings, windows, wall panels, outside view) as the undo / save unit; one `selectedItem` for furniture, lights, ceilings, windows and panels; `placing`; tools; open doors (live only)
+- **Cabinets and doors** (`units.ts`): units two assemblies below the wall assembly, types from part names (`Base`, `Upper`…), hidden detail ignored; door groups (panel + banding + handle) with hinge / flap / drawer from the handle position (`Doors.tsx`); Ctrl+click whole cabinet, Ctrl+A, Select groups, "only doors / body / handles"
+- **Moving:** world-axis move / turn handle for every item, also in Walk mode (`ItemMover`); drag furniture across the floor; zoom to the mouse pointer; wheel steps in Walk
+- **Drag and drop** from drawers into the 3D view (materials onto parts, models, ceilings, windows, panels)
+- **Room additions** (`RoomAdditions.tsx`): false ceilings (flat, border + cove light, tray, slats; `ceilings.ts`), windows cut into walls with three-bvh-csg (`wallCuts.ts`, `windows.ts`), wall panels (flat, fluted, slats, wainscot; `wallPanels.ts`), outside view sphere with 6 CC0 Poly Haven panoramas (`public/outside/`); room inside size from the walls (`roomInterior`), floor top (`floorTop`)
+- **Furniture:** size %, per-material looks (`PlacedObject.scale`, `materials`); **Add model** dialog with 3D Warehouse steps; browser conversion of COLLADA / glTF / OBJ / FBX to GLB with unit fix, thumbnail, name and category guess (`modelConvert.ts`)
+- **Import (#18):** drop or choose the export folder; only used pictures packed; missing pictures listed before upload; choose among several `.dae`; loose `.dae` warning; upload progress (XHR); import notice over the 3D view; importer 0.2.0: BMP / TGA → PNG, unreadable formats named, fallback colour from Cabinet Vision's emission colour
+- Shared: `room.ts` (surface, ceiling, window, wall panel, outside view schemas); scene data and re-import sync carry them; sync reports ceilings / windows / panels
+- Tests: 154 (125 client, 29 importer); browser check in headless Chrome with a temporary test company (deleted)
+
+**Decisions**
+
+- Workspace layout: tool rail + drawer + floating inspector (developer's choice); our own design, not like Vortek.
+- Ctrl+click selects the whole cabinet; Shift+click adds single parts.
+- View outside: one panorama around the room (not one picture per window), as a glowing sphere so photoreal images get daylight.
+- 3D Warehouse: drop-in import (download "Collada File" there, drop it here, source + licence recorded) — no in-app search (no public API; terms forbid copying from the site without Trimble's written permission).
+- Window openings cut with **three-bvh-csg** (MIT, same author as three-mesh-bvh); only `WALL` parts are cut.
+- Furniture from other formats is converted to GLB in the browser (server unchanged, still GLB only).
+- Doors open live only, not saved; hinge side from the handle.
+- Wall panels added to the "Walls" tool together with windows and the view outside (client item #9).
+
+**Fix after the developer's check (same session)**
+
+- The instruction line at the bottom was hard to read: inside the dark editor `white` is the dark panel colour, so its "white" text was dark grey. Now a solid panel with a bold "what to do now" sentence and clear key caps (`currentHint`, tested); present mode's bar, switch knobs and badges use the new always-light colour `on-dark`.
+
+**Lighting (same session, developer's request: moods, cabinet lighting, fixtures, switches)**
+
+- Shared `lighting.ts`: new light types **track**, **pendant** (dome / globe / cone / drum), **wall** (up-down / sconce), **lamp** (floor / table); downlight `style` (round / square / surface); LED `kind` (under / top / inside / toe) and `color`; `switches` per group (on + dimmer) and `mood`; cove light `color`; outside view `dayScene`. All optional — older scenes stay valid (`schemaVersion` 1).
+- **Moods** (`lightingMoods.ts`): Morning, Day, Evening, Night set sky, sun, exposure, which groups are on and how bright, and the view outside (evening / night panoramas, back to the chosen daytime one).
+- **Switches** (`lightGroups.ts`, `workspace/LightSwitches.tsx`): Ceiling lights, Pendants, Cove lights, Wall lights, Lamps, Under / Above wall units, Inside cabinets, Toe-kick — on / off + dimmer, in the Lighting drawer and in Present mode (new **Lights** panel).
+- **Fixtures** (`lightFixtures.ts`, `SceneLights.tsx`): round / square downlight, surface spot, track spots, pendant, wall light, floor lamp, table lamp — click or drag in; ceiling ones hang under a false ceiling where there is one (`mountHeightAt`). Inspector per type (`workspace/LightInspector.tsx`): style, size, height, shade colour, beam, brightness, warm / neutral / cool, **colour LEDs**.
+- **Cabinet lighting in one click** (`cabinetLighting.ts`): LED under / above wall units, toe-kick under base units, inside selected cabinets; **Light this room for me** = downlights about 1.5 m apart + under-cabinet + toe-kick LEDs + cove lights on.
+- `roomLightMask.ts`: live-view lights no longer shine through the walls onto what is outside (e.g. the floor slab's edge).
+- Placing: a click on a wall now puts ceiling lights, lamps and furniture on the wall's **room side** (before, clicking a wall from outside put furniture outside the room).
+- Tests: 193 (164 client, 29 importer); checked in headless Chrome with a temporary test company (deleted).
+
+**Decisions (lighting)**
+
+- Switches work per **group** (like a room's wall switches), not per light. A manual change ends the mood; adding a light to a switched-off group switches it on.
+- Moods change sky, sun, exposure, switches and the view outside — never the lights themselves.
+- Opaque pendant shades (dome, cone) send their light down (spot light); drum and globe shades glow all round (point light).
+- Live-view lights are limited to inside the walls' outer faces — only on sides that have walls, so open plans stay open. Done with a small addition to three.js 0.187's lighting shader chunks; a test fails if a three.js update moves them (the addition is then skipped). Photoreal images trace real shadows and need no limit.
+
+**Fix: striped false ceilings (same session, developer's screenshot)**
+
+- Cause: a border and a tray ceiling both filled the room at the same place; their bottoms were at the same height, so the 3D view drew flickering stripes (z-fighting).
+- A ceiling template clicked on a ceiling that is already there now **changes** that ceiling (`ceilingToChange`, `withTemplate` in `ceilings.ts`), as one undo step. The inspector's template switch uses the same rule: the template's own drop and border; place, size, turn, a chosen finish and the cove on / off stay.
+- A new board ceiling fills only the **free part** of the room (`freeArea`), so two ceilings can sit side by side (e.g. a tray over the table, a flat ceiling over the kitchen).
+- Ceilings that still overlap (older scenes, moved or resized) hang 2 mm lower and narrower per layer (`ceilingLayers`, `CEILING_LAYER_M`): no stripes in the live view or in photoreal images.
+- Tests: 198 (169 client, 29 importer); checked in headless Chrome with a temporary test company (deleted): the stripes before, solid after; template change; flat ceiling beside a narrowed tray.
+
+**Decision**
+
+- False ceilings never stack on top of each other; slats may hang under a board ceiling (they are a feature, not an area).
+
+**Git (2026-12-06)**
+
+- Session 15 committed on branch `workspace-v2` and pushed; pull request to `main` not created (`gh` has read-only access) — the developer opens it, and merges after the browser check.
+
+## 2026-12-07 — Railway MCP server
+
+**Created**
+
+- Railway CLI 5.77.3 installed; `railway` server added to `.mcp.json`; `list_variables` blocked in the local Claude settings.
+
+**Decisions**
+
+- Use the CLI's local server (`railway mcp local`), not the hosted one at mcp.railway.com: it has service settings, scaling and logs.
+- Variable values are never read through Claude (they hold secrets).

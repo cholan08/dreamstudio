@@ -31,11 +31,11 @@ export function CategoryPanel({ categories, visibility, onChange, onReset }: Cat
   return (
     <section>
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">Parts</h2>
+        <p className="text-xs text-neutral-500">Tick what the 3D view shows.</p>
         <button
           type="button"
           onClick={onReset}
-          className="text-xs text-neutral-500 hover:text-neutral-900"
+          className="text-xs text-neutral-500 underline hover:text-neutral-900"
         >
           Reset
         </button>

@@ -52,7 +52,7 @@ export function RendersPanel({ projectId, showEmpty }: { projectId: string; show
                 className="aspect-video w-full rounded-md bg-neutral-100 object-cover"
               />
               {render.type === 'VIDEO' && (
-                <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[10px] text-white">
+                <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[10px] text-on-dark">
                   ▶ video
                 </span>
               )}

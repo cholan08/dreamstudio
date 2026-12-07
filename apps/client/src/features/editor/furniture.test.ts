@@ -71,21 +71,23 @@ const chair: LibraryModel = {
 };
 const store = () => useEditorStore.getState();
 
+const selectedObjectId = () =>
+  store().selectedItem?.kind === 'object' ? store().selectedItem!.id : null;
+
 describe('furniture in the editor store', () => {
   beforeEach(() => {
-    store().load('import-1', {});
+    store().load('import-1');
     store().setFurnitureLibrary([chair]);
-    store().setPanel('parts');
   });
 
   it('places a picked model with the next click and selects it', () => {
-    store().startPlacing(CHAIR);
-    expect(store().placingModelId).toBe(CHAIR);
+    store().startPlacing({ kind: 'object', modelId: CHAIR });
+    expect(store().placing).toEqual({ kind: 'object', modelId: CHAIR });
     store().placeObject(CHAIR, [1, 0, 1]);
     const [placed] = store().furniture;
     expect(placed).toMatchObject({ modelId: CHAIR, position: [1, 0, 1], rotationYDeg: 0 });
-    expect(store().selectedObjectId).toBe(placed!.id);
-    expect(store().placingModelId).toBeNull();
+    expect(selectedObjectId()).toBe(placed!.id);
+    expect(store().placing).toBeNull();
     expect(store().revision).toBe(1);
   });
 
@@ -93,9 +95,9 @@ describe('furniture in the editor store', () => {
     store().placeObject(CHAIR, [1, 0, 1]);
     const id = store().furniture[0]!.id;
     store().updateObject(id, { position: [2, 0, 1], rotationYDeg: 90 });
-    store().removeObject(id);
+    store().removeItem({ kind: 'object', id });
     expect(store().furniture).toHaveLength(0);
-    expect(store().selectedObjectId).toBeNull();
+    expect(selectedObjectId()).toBeNull();
 
     store().undo();
     expect(store().furniture[0]).toMatchObject({ position: [2, 0, 1], rotationYDeg: 90 });
@@ -109,9 +111,9 @@ describe('furniture in the editor store', () => {
 
   it('drops the selection when undo removes the selected object', () => {
     store().placeObject(CHAIR, [1, 0, 1]);
-    expect(store().selectedObjectId).not.toBeNull();
+    expect(selectedObjectId()).not.toBeNull();
     store().undo();
-    expect(store().selectedObjectId).toBeNull();
+    expect(selectedObjectId()).toBeNull();
   });
 
   it('makes one undo step from typing in a number field', () => {
@@ -126,30 +128,40 @@ describe('furniture in the editor store', () => {
 
   it('duplicates next to the original and selects the copy', () => {
     store().placeObject(CHAIR, [1, 0, 1]);
-    store().duplicateObject(store().furniture[0]!.id);
+    store().duplicateItem({ kind: 'object', id: store().furniture[0]!.id });
     expect(store().furniture).toHaveLength(2);
     const copy = store().furniture[1]!;
     expect(copy.position[0]).toBeCloseTo(1.5); // 0.45 m wide + 5 cm gap
-    expect(store().selectedObjectId).toBe(copy.id);
+    expect(selectedObjectId()).toBe(copy.id);
   });
 
-  it('keeps one kind of selection: object, part, or light', () => {
+  it('keeps one kind of selection: an item or parts', () => {
     store().placeObject(CHAIR, [1, 0, 1]);
     const id = store().furniture[0]!.id;
-    store().selectObject(id);
-    expect(store().panel).toBe('furniture');
+    store().selectItem({ kind: 'object', id });
     store().select(['door']);
-    expect(store().selectedObjectId).toBeNull();
-    expect(store().panel).toBe('parts');
-    store().selectObject(id);
+    expect(selectedObjectId()).toBeNull();
+    store().selectItem({ kind: 'object', id });
     expect(store().selected).toEqual([]);
+  });
+
+  it('changes size and material slots as undo steps', () => {
+    store().placeObject(CHAIR, [1, 0, 1]);
+    const id = store().furniture[0]!.id;
+    store().updateObject(id, { scale: 1.2 });
+    store().updateObject(id, {
+      materials: { Fabric: { type: 'color', color: '#336699', finish: 'matte' } },
+    });
+    expect(store().furniture[0]).toMatchObject({ scale: 1.2, materials: { Fabric: {} } });
+    store().undo();
+    expect(store().furniture[0]!.materials).toBeUndefined();
   });
 
   it('loads saved furniture with a version', () => {
     const saved: PlacedObject[] = [
       { id: 'x', modelId: CHAIR, position: [0, 0, 0], rotationYDeg: 45 },
     ];
-    store().load('import-2', {}, undefined, saved);
+    store().load('import-2', { furniture: saved });
     expect(store().furniture).toEqual(saved);
     expect(store().past).toHaveLength(0);
   });

@@ -6,13 +6,14 @@
  * Pipeline and rules: docs/TECH-STACK.md §6.
  */
 import type { ImportReport } from '@dreamstudio/shared';
-import { archiveResolver, basename, cleanReference, mimeTypeFor, readArchive } from './archive.js';
+import { archiveResolver, basename, cleanReference, readArchive } from './archive.js';
 import { buildParts, type BuildOptions } from './build.js';
 import { parseCollada } from './collada/parse.js';
 import type { ColladaDocument } from './collada/types.js';
 import { parseDxf } from './dxf.js';
 import { ImportError } from './errors.js';
 import { writeGlb, type TextureFile } from './gltf.js';
+import { toWebImage } from './images.js';
 import { describeMaterials } from './materials.js';
 import { IMPORTER_VERSION } from './version.js';
 
@@ -140,22 +141,34 @@ async function convertDocument(
     warnings.push(`${build.degeneratePolygons} zero-size faces were skipped.`);
   }
 
-  // Textures referenced by the materials.
+  // Textures referenced by the materials. BMP / TGA pictures are converted to PNG.
   const textures = new Map<string, TextureFile>();
   const missing: string[] = [];
+  const unreadable: string[] = [];
+  const checked = new Set<string>();
   for (const material of materials.values()) {
-    if (!material.imageId || !material.texturePath || textures.has(material.imageId)) continue;
+    if (!material.imageId || !material.texturePath || checked.has(material.imageId)) continue;
+    checked.add(material.imageId);
     const reference = cleanReference(material.texturePath);
     const fileName = basename(reference);
     const bytes =
       input.readFile(reference) ?? input.readFile(`images/${fileName}`) ?? input.readFile(fileName);
-    const mimeType = mimeTypeFor(fileName);
-    if (bytes && mimeType) textures.set(material.imageId, { bytes, mimeType, fileName });
-    else missing.push(fileName);
+    if (!bytes) {
+      missing.push(fileName);
+      continue;
+    }
+    const image = toWebImage(bytes, fileName);
+    if (image.ok) textures.set(material.imageId, image.image);
+    else unreadable.push(fileName);
   }
   if (missing.length > 0) {
     warnings.push(
-      `${missing.length} texture image(s) were not included and show as grey. Upload the whole export folder (the .dae with its images folder) to get them.`,
+      `${missing.length} texture picture(s) were not included, so those materials show a plain colour instead of wood, stone or tiles. Import the whole export folder (the .dae with its images folder) to get them.`,
+    );
+  }
+  if (unreadable.length > 0) {
+    warnings.push(
+      `${unreadable.length} texture image(s) could not be read (${unreadable.slice(0, 5).join(', ')}${unreadable.length > 5 ? ', …' : ''}). Save them as JPG or PNG in Cabinet Vision's material library and export again.`,
     );
   }
 
@@ -190,7 +203,7 @@ async function convertDocument(
       transparent: material.transparent,
       parts: build.materialUse.get(material.id) ?? 0,
     })),
-    textures: { found: textures.size, missing },
+    textures: { found: textures.size, missing: [...missing, ...unreadable] },
     holes: { filled: build.holesFilled, kept: build.holesKept, fillMaxMm: settings.smallHoleMaxMm },
     triangles: [...build.categories.values()].reduce(
       (sum, category) => sum + category.triangles,

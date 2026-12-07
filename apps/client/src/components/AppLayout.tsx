@@ -125,8 +125,19 @@ export function AppLayout() {
   const logo = company.data ? companyLogoUrl(company.data) : null;
   const companyName = company.data?.name ?? user.companyName;
 
+  // The 3D workspace has its own top bar (project, version, outputs) and uses the full height.
+  if (inEditor) {
+    return (
+      <div className="theme-dark flex h-full flex-col">
+        <div className="min-h-0 flex-1">
+          <Outlet context={user} />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={cx('flex h-full flex-col', inEditor ? 'theme-dark' : 'bg-canvas')}>
+    <div className="flex h-full flex-col bg-canvas">
       <header className="flex h-14 shrink-0 items-center gap-4 border-b border-neutral-200 bg-white px-3 sm:px-5">
         <NavLink to="/" className="flex min-w-0 items-center gap-2.5">
           {logo ? (

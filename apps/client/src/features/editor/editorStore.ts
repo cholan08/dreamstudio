@@ -1,21 +1,39 @@
 import { create } from 'zustand';
 import {
   DEFAULT_LIGHTING,
-  MAX_LIGHTS,
+  DEFAULT_OUTSIDE_VIEW,
   MAX_CAMERA_VIEWS,
+  MAX_CEILINGS,
+  MAX_LIGHTS,
   MAX_PLACED_OBJECTS,
+  MAX_WALL_PANELS,
+  MAX_WINDOWS,
   matchDecorCode,
   normalizeSourceName,
   type CameraView,
+  type CeilingFeature,
+  type CeilingTemplate,
   type LibraryMaterial,
   type LibraryModel,
+  type LightGroup,
   type Lighting,
+  type LightingMood,
+  type LightSwitch,
   type MaterialAlias,
   type MaterialAssignment,
+  type OutsideView,
   type PlacedObject,
+  type SceneData,
   type SceneLight,
+  type WallPanel,
+  type WallPanelTemplate,
+  type WindowItem,
+  type WindowTemplate,
 } from '@dreamstudio/shared';
 import { duplicatePosition, newObjectId } from './furniture';
+import type { LightTemplate } from './lightFixtures';
+import { lightGroupOf } from './lightGroups';
+import { applyMood as moodFor } from './lightingMoods';
 
 /**
  * Part key (Cabinet Vision node ID) → chosen material. Parts without an entry show their
@@ -23,12 +41,37 @@ import { duplicatePosition, newObjectId } from './furniture';
  */
 export type Assignments = Record<string, MaterialAssignment>;
 export type CameraMode = 'orbit' | 'walk';
-export type SidePanel = 'parts' | 'lighting' | 'furniture';
-/** What the handle on selected furniture does. */
+/** Tools on the left rail of the workspace. */
+export type ToolId =
+  | 'select'
+  | 'materials'
+  | 'furniture'
+  | 'ceiling'
+  | 'windows'
+  | 'lighting'
+  | 'views'
+  | 'media'
+  | 'project';
+/** What the handle on a selected item does. */
 export type TransformMode = 'move' | 'rotate';
 /** Normalized Cabinet Vision material name → library material ID. */
 export type AliasMap = Record<string, string>;
 type Vec3 = [number, number, number];
+
+/** Things added to the room that can be selected, moved and removed. */
+export type ItemKind = 'object' | 'light' | 'ceiling' | 'window' | 'panel';
+export interface ItemRef {
+  kind: ItemKind;
+  id: string;
+}
+
+/** What waits to be placed with the next click in the room. */
+export type Placing =
+  | { kind: 'object'; modelId: string }
+  | { kind: 'ceiling'; template: CeilingTemplate }
+  | { kind: 'window'; template: WindowTemplate }
+  | { kind: 'panel'; template: WallPanelTemplate }
+  | { kind: 'light'; template: LightTemplate };
 
 /** Plain information about one part of the loaded model (no three.js objects). */
 export interface PartInfo {
@@ -46,6 +89,13 @@ export interface PartInfo {
   /** World-space box, metres. */
   boundsMin: Vec3;
   boundsMax: Vec3;
+  /** Kind of part from the Cabinet Vision name (`Base`, `Upper`, `Door`, `Top`…), if known. */
+  type?: string | null;
+  /** True for hardware such as handles (`…_Widget_…` in the name). */
+  hardware?: boolean;
+  /** Cabinet (unit) the part belongs to, and the door it moves with (assembly IDs). */
+  unitId?: string | null;
+  doorId?: string | null;
 }
 
 /** A material from the imported file, for the material picker. */
@@ -55,6 +105,28 @@ export interface SourceMaterialInfo {
   color: string;
   previewUrl: string | null;
   transparent: boolean;
+}
+
+/** One material of a furniture model, which designers can give another look. */
+export interface SlotInfo {
+  name: string;
+  color: string;
+  previewUrl: string | null;
+}
+
+/** A cabinet, appliance or other unit made of several parts. */
+export interface UnitInfo {
+  id: string;
+  /** `Base`, `Upper`, `Tall`… from its parts' names; null when unknown. */
+  type: string | null;
+  partKeys: string[];
+}
+
+/** A door (or drawer front, flap) that can be opened, with its handle. */
+export interface DoorInfo {
+  id: string;
+  partKeys: string[];
+  unitId: string | null;
 }
 
 export interface ModelInfo {
@@ -67,14 +139,23 @@ export interface ModelInfo {
   ceilingY: number;
   /** Floor height (bottom of the room), metres. */
   floorY: number;
+  /** Inside of the room on the floor plan (between the walls), metres. */
+  interiorMin?: Vec3;
+  interiorMax?: Vec3;
+  units?: Record<string, UnitInfo>;
+  doors?: Record<string, DoorInfo>;
 }
 
-/** What one undo step restores. */
-interface Snapshot {
+/** Everything saved with a version — also what one undo step restores. */
+export interface SceneWork {
   assignments: Assignments;
   lighting: Lighting;
   furniture: PlacedObject[];
   views: CameraView[];
+  ceilings: CeilingFeature[];
+  windows: WindowItem[];
+  wallPanels: WallPanel[];
+  outsideView: OutsideView;
 }
 
 const HISTORY_LIMIT = 100;
@@ -83,6 +164,46 @@ const COALESCE_MS = 1500;
 
 const sameAssignment = (a?: MaterialAssignment, b?: MaterialAssignment) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** The saved work of a scene, with defaults for what older saves do not have. */
+export function workFromScene(data: Partial<SceneData> | undefined): SceneWork {
+  return {
+    assignments: data?.materials ?? {},
+    lighting: data?.lighting ?? DEFAULT_LIGHTING,
+    furniture: data?.furniture ?? [],
+    views: data?.views ?? [],
+    ceilings: data?.ceilings ?? [],
+    windows: data?.windows ?? [],
+    wallPanels: data?.wallPanels ?? [],
+    outsideView: data?.outsideView ?? DEFAULT_OUTSIDE_VIEW,
+  };
+}
+
+/** The scene to save for the current work. */
+export function sceneFromWork(work: SceneWork): SceneData {
+  return {
+    schemaVersion: 1,
+    materials: work.assignments,
+    lighting: work.lighting,
+    furniture: work.furniture,
+    views: work.views,
+    ceilings: work.ceilings,
+    windows: work.windows,
+    wallPanels: work.wallPanels,
+    outsideView: work.outsideView,
+  };
+}
+
+const workOf = (state: SceneWork): SceneWork => ({
+  assignments: state.assignments,
+  lighting: state.lighting,
+  furniture: state.furniture,
+  views: state.views,
+  ceilings: state.ceilings,
+  windows: state.windows,
+  wallPanels: state.wallPanels,
+  outsideView: state.outsideView,
+});
 
 /**
  * Remembered choices plus decor-code matches: a Cabinet Vision material (or DXF layer) whose
@@ -116,32 +237,53 @@ export function aliasFor(part: PartInfo | undefined, aliases: AliasMap): string 
   return aliases[normalizeSourceName(part.sourceMaterialName)];
 }
 
-interface EditorState {
+/** Does the item exist in this work? */
+export function itemExists(work: SceneWork, ref: ItemRef | null): boolean {
+  if (!ref) return false;
+  switch (ref.kind) {
+    case 'object':
+      return work.furniture.some((item) => item.id === ref.id);
+    case 'light':
+      return work.lighting.lights.some((item) => item.id === ref.id);
+    case 'ceiling':
+      return work.ceilings.some((item) => item.id === ref.id);
+    case 'window':
+      return work.windows.some((item) => item.id === ref.id);
+    case 'panel':
+      return work.wallPanels.some((item) => item.id === ref.id);
+  }
+}
+
+export const isItem = (ref: ItemRef | null, kind: ItemKind, id?: string): boolean =>
+  ref?.kind === kind && (id === undefined || ref.id === id);
+
+interface EditorState extends SceneWork {
   /** Import (version) whose scene is loaded. */
   importId: string | null;
-  assignments: Assignments;
-  lighting: Lighting;
-  /** Furniture placed in the room. */
-  furniture: PlacedObject[];
-  /** Saved camera views. */
-  views: CameraView[];
   /** Asks the camera controls to move to a view (handled once, by the matching mode). */
   cameraRequest: { view: CameraView; token: number } | null;
-  /** True while a photoreal image is rendered: helpers hidden, live view paused. */
+  /** True while a photoreal image or video renders: helpers hidden, live view paused. */
   rendering: boolean;
-  past: Snapshot[];
-  future: Snapshot[];
+  past: SceneWork[];
+  future: SceneWork[];
   lastChange: { key: string; at: number } | null;
   /** Goes up with every change; equal to savedRevision when everything is saved. */
   revision: number;
   savedRevision: number;
+  /** Selected parts of the imported design. */
   selected: string[];
-  selectedLightId: string | null;
-  selectedObjectId: string | null;
-  /** Library model waiting to be placed with the next click in the room. */
-  placingModelId: string | null;
+  /** Selected furniture, light, ceiling or window. */
+  selectedItem: ItemRef | null;
+  /** What waits to be placed with the next click in the room. */
+  placing: Placing | null;
   transformMode: TransformMode;
-  panel: SidePanel;
+  /** Workspace: the active tool and whether its drawer is open. */
+  tool: ToolId;
+  drawerOpen: boolean;
+  /** Presentation mode: panels hidden, big clean view. */
+  presenting: boolean;
+  /** Doors shown open (live only, not saved). */
+  openDoors: Record<string, true>;
   model: ModelInfo | null;
   mode: CameraMode;
   /** Company material library by ID. */
@@ -151,14 +293,11 @@ interface EditorState {
   aliasRecords: Record<string, MaterialAlias>;
   /** Company furniture library by ID. */
   furnitureLibrary: Record<string, LibraryModel>;
+  /** Materials of each loaded furniture model (by model ID), for the inspector. */
+  modelSlots: Record<string, SlotInfo[]>;
 
-  load: (
-    importId: string,
-    assignments: Assignments,
-    lighting?: Lighting,
-    furniture?: PlacedObject[],
-    views?: CameraView[],
-  ) => void;
+  load: (importId: string, data?: Partial<SceneData>) => void;
+  setModelSlots: (modelId: string, slots: SlotInfo[]) => void;
   setModel: (model: ModelInfo | null) => void;
   setLibrary: (materials: LibraryMaterial[]) => void;
   setAliases: (aliases: MaterialAlias[]) => void;
@@ -169,19 +308,44 @@ interface EditorState {
   updateLighting: (update: (lighting: Lighting) => Lighting, coalesceKey?: string) => void;
   addLights: (lights: SceneLight[]) => void;
   updateLight: (id: string, patch: Partial<SceneLight>, coalesceKey?: string) => void;
-  removeLight: (id: string) => void;
-  /** Picks a library model to place with the next click (null = cancel). */
-  startPlacing: (modelId: string | null) => void;
+  /** Waits for a click in the room to place a model, ceiling or window (null = cancel). */
+  startPlacing: (placing: Placing | null) => void;
   /** Puts a model into the room and selects it. */
-  placeObject: (modelId: string, position: [number, number, number]) => void;
+  placeObject: (modelId: string, position: Vec3, rotationYDeg?: number) => void;
   updateObject: (
     id: string,
     patch: Partial<Omit<PlacedObject, 'id'>>,
     coalesceKey?: string,
   ) => void;
-  removeObject: (id: string) => void;
-  duplicateObject: (id: string) => void;
-  selectObject: (id: string | null) => void;
+  addCeiling: (ceiling: CeilingFeature) => void;
+  updateCeiling: (
+    id: string,
+    patch: Partial<Omit<CeilingFeature, 'id'>>,
+    coalesceKey?: string,
+  ) => void;
+  addWindow: (window: WindowItem) => void;
+  updateWindow: (id: string, patch: Partial<Omit<WindowItem, 'id'>>, coalesceKey?: string) => void;
+  addWallPanel: (panel: WallPanel) => void;
+  updateWallPanel: (
+    id: string,
+    patch: Partial<Omit<WallPanel, 'id'>>,
+    coalesceKey?: string,
+  ) => void;
+  setOutsideView: (patch: Partial<OutsideView>, coalesceKey?: string) => void;
+  /** Morning / day / evening / night: sky, sun, lights and the view outside, as one undo step. */
+  applyMood: (mood: LightingMood) => void;
+  /** A group's switch and dimmer. Slider moves with the same `coalesceKey` are one undo step. */
+  setSwitch: (group: LightGroup, patch: Partial<LightSwitch>, coalesceKey?: string) => void;
+  /**
+   * Replaces every light (e.g. "Light this room for me"); optionally turns on cove lights and
+   * every switch.
+   */
+  replaceLights: (lights: SceneLight[], options?: { coveOn?: boolean; allOn?: boolean }) => void;
+  /** Removes a piece of furniture, light, ceiling or window. */
+  removeItem: (ref: ItemRef) => void;
+  /** Copies furniture, a ceiling or a window next to the original and selects the copy. */
+  duplicateItem: (ref: ItemRef) => void;
+  selectItem: (ref: ItemRef | null) => void;
   setTransformMode: (mode: TransformMode) => void;
   /** Saves a view and returns its ID (null when the maximum is reached). */
   addView: (view: Omit<CameraView, 'id'>) => string | null;
@@ -193,54 +357,65 @@ interface EditorState {
   undo: () => void;
   redo: () => void;
   select: (keys: string[]) => void;
-  toggleSelect: (key: string) => void;
+  /** Adds the parts to the selection, or takes them out when all are already selected. */
+  toggleSelect: (keys: string | string[]) => void;
   clearSelection: () => void;
-  selectLight: (id: string | null) => void;
-  setPanel: (panel: SidePanel) => void;
+  setTool: (tool: ToolId) => void;
+  /** Shows a tool with its drawer open (never folds it away). */
+  openTool: (tool: ToolId) => void;
+  setDrawerOpen: (open: boolean) => void;
+  setPresenting: (presenting: boolean) => void;
+  /** Opens or closes doors (by door ID); `open` undefined = toggle. */
+  setDoorsOpen: (doorIds: string[], open?: boolean) => void;
   markSaved: (revision: number) => void;
   setMode: (mode: CameraMode) => void;
 }
 
+const EMPTY_WORK = workFromScene(undefined);
+
 export const useEditorStore = create<EditorState>()((set, get) => {
-  /** After undo / redo: drop the selected light or object if it no longer exists. */
-  const keepSelection = (snapshot: Snapshot) => {
-    const { selectedLightId, selectedObjectId } = get();
-    return {
-      selectedLightId: snapshot.lighting.lights.some((light) => light.id === selectedLightId)
-        ? selectedLightId
-        : null,
-      selectedObjectId: snapshot.furniture.some((object) => object.id === selectedObjectId)
-        ? selectedObjectId
-        : null,
-    };
-  };
+  /** After undo / redo: drop the selected item if it no longer exists. */
+  const keepSelection = (work: SceneWork) => ({
+    selectedItem: itemExists(work, get().selectedItem) ? get().selectedItem : null,
+  });
 
   /** Applies a change as a new undo step (or merges it into the previous one). */
-  const commit = (next: Partial<Snapshot>, coalesceKey?: string) => {
-    const { assignments, lighting, furniture, views, past, revision, lastChange } = get();
+  const commit = (next: Partial<SceneWork>, coalesceKey?: string) => {
+    const state = get();
     const now = Date.now();
     const merge =
       coalesceKey !== undefined &&
-      lastChange?.key === coalesceKey &&
-      now - lastChange.at < COALESCE_MS &&
-      past.length > 0;
+      state.lastChange?.key === coalesceKey &&
+      now - state.lastChange.at < COALESCE_MS &&
+      state.past.length > 0;
     set({
       ...next,
-      past: merge
-        ? past
-        : [...past, { assignments, lighting, furniture, views }].slice(-HISTORY_LIMIT),
+      past: merge ? state.past : [...state.past, workOf(state)].slice(-HISTORY_LIMIT),
       future: [],
       lastChange: coalesceKey === undefined ? null : { key: coalesceKey, at: now },
-      revision: revision + 1,
+      revision: state.revision + 1,
     });
   };
 
+  /** Replaces one item of a list by ID; no undo step when nothing changes. */
+  const patchList = <T extends { id: string }>(
+    list: T[],
+    id: string,
+    patch: Partial<T>,
+  ): T[] | null => {
+    const next = list.map((item) => (item.id === id ? { ...item, ...patch } : item));
+    return JSON.stringify(next) === JSON.stringify(list) ? null : next;
+  };
+
+  const selectOnly = (selectedItem: ItemRef | null) => ({
+    selectedItem,
+    selected: [] as string[],
+    placing: null,
+  });
+
   return {
     importId: null,
-    assignments: {},
-    lighting: DEFAULT_LIGHTING,
-    furniture: [],
-    views: [],
+    ...EMPTY_WORK,
     cameraRequest: null,
     rendering: false,
     past: [],
@@ -249,25 +424,32 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     revision: 0,
     savedRevision: 0,
     selected: [],
-    selectedLightId: null,
-    selectedObjectId: null,
-    placingModelId: null,
+    selectedItem: null,
+    placing: null,
     transformMode: 'move',
-    panel: 'parts',
+    tool: 'select',
+    drawerOpen: true,
+    presenting: false,
+    openDoors: {},
     model: null,
     mode: 'orbit',
     library: {},
     aliases: {},
     aliasRecords: {},
     furnitureLibrary: {},
+    modelSlots: {},
 
-    load: (importId, assignments, lighting = DEFAULT_LIGHTING, furniture = [], views = []) =>
+    setModelSlots: (modelId, slots) =>
+      set((state) =>
+        JSON.stringify(state.modelSlots[modelId]) === JSON.stringify(slots)
+          ? {}
+          : { modelSlots: { ...state.modelSlots, [modelId]: slots } },
+      ),
+
+    load: (importId, data) =>
       set({
         importId,
-        assignments,
-        lighting,
-        furniture,
-        views,
+        ...workFromScene(data),
         cameraRequest: null,
         rendering: false,
         past: [],
@@ -276,9 +458,9 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         revision: 0,
         savedRevision: 0,
         selected: [],
-        selectedLightId: null,
-        selectedObjectId: null,
-        placingModelId: null,
+        selectedItem: null,
+        placing: null,
+        openDoors: {},
       }),
 
     setModel: (model) =>
@@ -338,15 +520,22 @@ export const useEditorStore = create<EditorState>()((set, get) => {
 
     addLights: (lights) => {
       if (lights.length === 0) return;
-      get().updateLighting((lighting) => ({
-        ...lighting,
-        lights: [...lighting.lights, ...lights].slice(0, MAX_LIGHTS),
-      }));
-      set({
-        selectedLightId: lights[lights.length - 1]?.id ?? null,
-        selected: [],
-        selectedObjectId: null,
+      get().updateLighting((lighting) => {
+        // A new light should shine: switch its group back on if it was off.
+        const switches = { ...lighting.switches };
+        for (const light of lights) {
+          const group = lightGroupOf(light);
+          const current = switches[group];
+          if (current && !current.on) switches[group] = { ...current, on: true };
+        }
+        return {
+          ...lighting,
+          ...(lighting.switches ? { switches } : {}),
+          lights: [...lighting.lights, ...lights].slice(0, MAX_LIGHTS),
+        };
       });
+      const last = lights[lights.length - 1];
+      set(selectOnly(last ? { kind: 'light', id: last.id } : null));
     },
 
     updateLight: (id, patch, coalesceKey) =>
@@ -360,68 +549,220 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         coalesceKey,
       ),
 
-    removeLight: (id) => {
-      get().updateLighting((lighting) => ({
-        ...lighting,
-        lights: lighting.lights.filter((light) => light.id !== id),
-      }));
-      if (get().selectedLightId === id) set({ selectedLightId: null });
-    },
+    startPlacing: (placing) =>
+      set(placing ? { placing, selected: [], selectedItem: null } : { placing: null }),
 
-    startPlacing: (modelId) =>
-      set(
-        modelId
-          ? { placingModelId: modelId, selected: [], selectedLightId: null, selectedObjectId: null }
-          : { placingModelId: null },
-      ),
-
-    placeObject: (modelId, position) => {
+    placeObject: (modelId, position, rotationYDeg = 0) => {
       const { furniture } = get();
       if (furniture.length >= MAX_PLACED_OBJECTS) return;
-      const object: PlacedObject = { id: newObjectId(), modelId, position, rotationYDeg: 0 };
+      const object: PlacedObject = { id: newObjectId(), modelId, position, rotationYDeg };
       commit({ furniture: [...furniture, object] });
-      set({
-        selectedObjectId: object.id,
-        placingModelId: null,
-        selected: [],
-        selectedLightId: null,
-      });
+      set(selectOnly({ kind: 'object', id: object.id }));
     },
 
     updateObject: (id, patch, coalesceKey) => {
-      const { furniture } = get();
-      const next = furniture.map((object) => (object.id === id ? { ...object, ...patch } : object));
-      if (JSON.stringify(next) === JSON.stringify(furniture)) return;
-      commit({ furniture: next }, coalesceKey);
+      const next = patchList<PlacedObject>(get().furniture, id, patch);
+      if (next) commit({ furniture: next }, coalesceKey);
     },
 
-    removeObject: (id) => {
-      const { furniture, selectedObjectId } = get();
-      if (!furniture.some((object) => object.id === id)) return;
-      commit({ furniture: furniture.filter((object) => object.id !== id) });
-      if (selectedObjectId === id) set({ selectedObjectId: null });
+    addCeiling: (ceiling) => {
+      const { ceilings } = get();
+      if (ceilings.length >= MAX_CEILINGS) return;
+      commit({ ceilings: [...ceilings, ceiling] });
+      set(selectOnly({ kind: 'ceiling', id: ceiling.id }));
     },
 
-    duplicateObject: (id) => {
-      const { furniture, furnitureLibrary } = get();
-      const original = furniture.find((object) => object.id === id);
-      if (!original || furniture.length >= MAX_PLACED_OBJECTS) return;
-      const widthM = (furnitureLibrary[original.modelId]?.sizeMm?.[0] ?? 500) / 1000;
-      const copy: PlacedObject = {
-        ...original,
-        id: newObjectId(),
-        position: duplicatePosition(original, widthM),
-      };
-      commit({ furniture: [...furniture, copy] });
-      set({ selectedObjectId: copy.id });
+    updateCeiling: (id, patch, coalesceKey) => {
+      const next = patchList<CeilingFeature>(get().ceilings, id, patch);
+      if (next) commit({ ceilings: next }, coalesceKey);
     },
 
-    selectObject: (id) =>
-      set(
-        id
-          ? { selectedObjectId: id, selected: [], selectedLightId: null, panel: 'furniture' }
-          : { selectedObjectId: null },
-      ),
+    addWindow: (window) => {
+      const { windows, outsideView } = get();
+      if (windows.length >= MAX_WINDOWS) return;
+      // The first window brings a view outside, so it does not look into nothing.
+      commit({
+        windows: [...windows, window],
+        ...(outsideView.scene === 'none'
+          ? { outsideView: { ...outsideView, scene: 'garden' } }
+          : {}),
+      });
+      set(selectOnly({ kind: 'window', id: window.id }));
+    },
+
+    updateWindow: (id, patch, coalesceKey) => {
+      const next = patchList<WindowItem>(get().windows, id, patch);
+      if (next) commit({ windows: next }, coalesceKey);
+    },
+
+    addWallPanel: (panel) => {
+      const { wallPanels } = get();
+      if (wallPanels.length >= MAX_WALL_PANELS) return;
+      commit({ wallPanels: [...wallPanels, panel] });
+      set(selectOnly({ kind: 'panel', id: panel.id }));
+    },
+
+    updateWallPanel: (id, patch, coalesceKey) => {
+      const next = patchList<WallPanel>(get().wallPanels, id, patch);
+      if (next) commit({ wallPanels: next }, coalesceKey);
+    },
+
+    setOutsideView: (patch, coalesceKey) => {
+      const { outsideView } = get();
+      const next = { ...outsideView, ...patch };
+      // A daytime panorama picked by hand is the one a Day mood brings back.
+      if (patch.scene && ['garden', 'city', 'sea', 'hills'].includes(patch.scene)) {
+        next.dayScene = patch.scene;
+      }
+      if (JSON.stringify(next) !== JSON.stringify(outsideView)) {
+        commit({ outsideView: next }, coalesceKey);
+      }
+    },
+
+    applyMood: (mood) => {
+      const { lighting, outsideView } = get();
+      const next = moodFor(mood, lighting, outsideView);
+      commit(next);
+    },
+
+    setSwitch: (group, patch, coalesceKey) =>
+      get().updateLighting((lighting) => {
+        const current = lighting.switches?.[group] ?? { on: true, dim: 1 };
+        // A manual change means no mood is exactly in place any more.
+        return {
+          ...lighting,
+          mood: null,
+          switches: { ...lighting.switches, [group]: { ...current, ...patch } },
+        };
+      }, coalesceKey),
+
+    replaceLights: (lights, options) => {
+      const { lighting, ceilings } = get();
+      commit({
+        lighting: {
+          ...lighting,
+          lights: lights.slice(0, MAX_LIGHTS),
+          ...(options?.allOn ? { switches: undefined, mood: null } : {}),
+        },
+        ...(options?.coveOn
+          ? {
+              ceilings: ceilings.map((ceiling) =>
+                ceiling.template === 'border' || ceiling.template === 'tray'
+                  ? { ...ceiling, coveLight: { ...ceiling.coveLight, enabled: true } }
+                  : ceiling,
+              ),
+            }
+          : {}),
+      });
+      set({ selectedItem: null, selected: [] });
+    },
+
+    removeItem: (ref) => {
+      const state = get();
+      if (!itemExists(state, ref)) return;
+      switch (ref.kind) {
+        case 'object':
+          commit({ furniture: state.furniture.filter((item) => item.id !== ref.id) });
+          break;
+        case 'light':
+          commit({
+            lighting: {
+              ...state.lighting,
+              lights: state.lighting.lights.filter((item) => item.id !== ref.id),
+            },
+          });
+          break;
+        case 'ceiling':
+          commit({ ceilings: state.ceilings.filter((item) => item.id !== ref.id) });
+          break;
+        case 'window':
+          commit({ windows: state.windows.filter((item) => item.id !== ref.id) });
+          break;
+        case 'panel':
+          commit({ wallPanels: state.wallPanels.filter((item) => item.id !== ref.id) });
+          break;
+      }
+      if (isItem(get().selectedItem, ref.kind, ref.id)) set({ selectedItem: null });
+    },
+
+    duplicateItem: (ref) => {
+      const state = get();
+      if (ref.kind === 'object') {
+        const original = state.furniture.find((object) => object.id === ref.id);
+        if (!original || state.furniture.length >= MAX_PLACED_OBJECTS) return;
+        const scale = original.scale ?? 1;
+        const widthM =
+          ((state.furnitureLibrary[original.modelId]?.sizeMm?.[0] ?? 500) / 1000) * scale;
+        const copy: PlacedObject = {
+          ...original,
+          id: newObjectId(),
+          position: duplicatePosition(original, widthM),
+        };
+        commit({ furniture: [...state.furniture, copy] });
+        set(selectOnly({ kind: 'object', id: copy.id }));
+      } else if (ref.kind === 'ceiling') {
+        const original = state.ceilings.find((item) => item.id === ref.id);
+        if (!original || state.ceilings.length >= MAX_CEILINGS) return;
+        const angle = (original.rotationYDeg * Math.PI) / 180;
+        const step = original.widthM + 0.1;
+        const copy: CeilingFeature = {
+          ...original,
+          id: newObjectId(),
+          center: [
+            original.center[0] + Math.cos(angle) * step,
+            original.center[1] - Math.sin(angle) * step,
+          ],
+        };
+        commit({ ceilings: [...state.ceilings, copy] });
+        set(selectOnly({ kind: 'ceiling', id: copy.id }));
+      } else if (ref.kind === 'window') {
+        const original = state.windows.find((item) => item.id === ref.id);
+        if (!original || state.windows.length >= MAX_WINDOWS) return;
+        // Along the wall: the window's own x axis.
+        const angle = (original.rotationYDeg * Math.PI) / 180;
+        const step = original.widthM + 0.3;
+        const [x, y, z] = original.position;
+        const copy: WindowItem = {
+          ...original,
+          id: newObjectId(),
+          position: [x + Math.cos(angle) * step, y, z - Math.sin(angle) * step],
+        };
+        commit({ windows: [...state.windows, copy] });
+        set(selectOnly({ kind: 'window', id: copy.id }));
+      } else if (ref.kind === 'light') {
+        const original = state.lighting.lights.find((item) => item.id === ref.id);
+        if (!original || state.lighting.lights.length >= MAX_LIGHTS) return;
+        // Beside the original: along its own length (strips, tracks, wall lights) or 0.6 m along x.
+        const turn = 'rotationYDeg' in original ? original.rotationYDeg : 0;
+        const step =
+          original.type === 'led' || original.type === 'track' ? original.lengthM + 0.05 : 0.6;
+        const angle = (turn * Math.PI) / 180;
+        const [x, y, z] = original.position;
+        const copy = {
+          ...original,
+          id: newObjectId(),
+          position: [x + Math.cos(angle) * step, y, z - Math.sin(angle) * step],
+        } as SceneLight;
+        commit({ lighting: { ...state.lighting, lights: [...state.lighting.lights, copy] } });
+        set(selectOnly({ kind: 'light', id: copy.id }));
+      } else if (ref.kind === 'panel') {
+        const original = state.wallPanels.find((item) => item.id === ref.id);
+        if (!original || state.wallPanels.length >= MAX_WALL_PANELS) return;
+        // Right next to it, along the wall.
+        const angle = (original.rotationYDeg * Math.PI) / 180;
+        const step = original.widthM + 0.01;
+        const [x, y, z] = original.position;
+        const copy: WallPanel = {
+          ...original,
+          id: newObjectId(),
+          position: [x + Math.cos(angle) * step, y, z - Math.sin(angle) * step],
+        };
+        commit({ wallPanels: [...state.wallPanels, copy] });
+        set(selectOnly({ kind: 'panel', id: copy.id }));
+      }
+    },
+
+    selectItem: (ref) => set(selectOnly(ref)),
 
     setTransformMode: (transformMode) => set({ transformMode }),
 
@@ -456,80 +797,101 @@ export const useEditorStore = create<EditorState>()((set, get) => {
 
     setRendering: (rendering) =>
       set(
-        rendering
-          ? {
-              rendering,
-              placingModelId: null,
-              selected: [],
-              selectedLightId: null,
-              selectedObjectId: null,
-            }
-          : { rendering },
+        rendering ? { rendering, placing: null, selected: [], selectedItem: null } : { rendering },
       ),
 
     undo: () => {
-      const { past, future, assignments, lighting, furniture, views, revision } = get();
-      const previous = past[past.length - 1];
+      const state = get();
+      const previous = state.past[state.past.length - 1];
       if (!previous) return;
       set({
         ...previous,
-        past: past.slice(0, -1),
-        future: [{ assignments, lighting, furniture, views }, ...future],
+        past: state.past.slice(0, -1),
+        future: [workOf(state), ...state.future],
         lastChange: null,
-        revision: revision + 1,
+        revision: state.revision + 1,
         ...keepSelection(previous),
       });
     },
 
     redo: () => {
-      const { past, future, assignments, lighting, furniture, views, revision } = get();
-      const [next, ...rest] = future;
+      const state = get();
+      const [next, ...rest] = state.future;
       if (!next) return;
       set({
         ...next,
-        past: [...past, { assignments, lighting, furniture, views }],
+        past: [...state.past, workOf(state)],
         future: rest,
         lastChange: null,
-        revision: revision + 1,
+        revision: state.revision + 1,
         ...keepSelection(next),
       });
     },
 
-    // Picking a part while the furniture panel is open shows the part's settings instead.
-    select: (keys) =>
-      set((state) => ({
-        selected: keys,
-        selectedLightId: null,
-        selectedObjectId: null,
-        ...(state.panel === 'furniture' && keys.length > 0 ? { panel: 'parts' as const } : {}),
-      })),
-    toggleSelect: (key) =>
-      set((state) => ({
-        selected: state.selected.includes(key)
-          ? state.selected.filter((item) => item !== key)
-          : [...state.selected, key],
-        selectedLightId: null,
-        selectedObjectId: null,
-        ...(state.panel === 'furniture' ? { panel: 'parts' as const } : {}),
-      })),
-    clearSelection: () => {
-      const { selected, selectedLightId, selectedObjectId } = get();
-      if (selected.length > 0 || selectedLightId || selectedObjectId) {
-        set({ selected: [], selectedLightId: null, selectedObjectId: null });
-      }
-    },
-    selectLight: (id) =>
-      set({
-        selectedLightId: id,
-        selected: id ? [] : get().selected,
-        selectedObjectId: id ? null : get().selectedObjectId,
+    select: (keys) => set({ selected: keys, selectedItem: null }),
+
+    toggleSelect: (keys) =>
+      set((state) => {
+        const list = Array.isArray(keys) ? keys : [keys];
+        const allIn = list.every((key) => state.selected.includes(key));
+        return {
+          selected: allIn
+            ? state.selected.filter((key) => !list.includes(key))
+            : [...state.selected, ...list.filter((key) => !state.selected.includes(key))],
+          selectedItem: null,
+        };
       }),
-    setPanel: (panel) => set({ panel }),
+
+    clearSelection: () => {
+      const { selected, selectedItem } = get();
+      if (selected.length > 0 || selectedItem) set({ selected: [], selectedItem: null });
+    },
+
+    setTool: (tool) =>
+      set((state) => ({
+        tool,
+        // Clicking the active tool again folds its drawer away (more room for the view).
+        drawerOpen: state.tool === tool ? !state.drawerOpen : true,
+        placing: state.tool === tool ? state.placing : null,
+      })),
+
+    openTool: (tool) =>
+      set((state) => ({
+        tool,
+        drawerOpen: true,
+        placing: state.tool === tool ? state.placing : null,
+      })),
+
+    setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
+
+    setPresenting: (presenting) =>
+      set(
+        presenting
+          ? { presenting, placing: null, selected: [], selectedItem: null }
+          : { presenting },
+      ),
+
+    setDoorsOpen: (doorIds, open) =>
+      set((state) => {
+        const openDoors = { ...state.openDoors };
+        const target = open ?? !doorIds.every((id) => openDoors[id]);
+        for (const id of doorIds) {
+          if (target) openDoors[id] = true;
+          else delete openDoors[id];
+        }
+        return { openDoors };
+      }),
+
     markSaved: (revision) =>
       set((state) => ({ savedRevision: Math.max(state.savedRevision, revision) })),
     setMode: (mode) => set({ mode }),
   };
 });
+
+// Development only: lets browser checks read the editor state (`window.__editorStore`).
+if (import.meta.env?.DEV && typeof window !== 'undefined') {
+  (window as unknown as { __editorStore: typeof useEditorStore }).__editorStore = useEditorStore;
+}
 
 /** Identifies the material a part currently shows, to compare parts. */
 export function effectiveMaterialKey(

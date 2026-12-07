@@ -242,6 +242,9 @@ importers:
       three:
         specifier: ^0.187.0
         version: 0.187.0
+      three-bvh-csg:
+        specifier: 0.0.19
+        version: 0.0.19(three-mesh-bvh@0.9.18(three@0.187.0))(three@0.187.0)
       three-gpu-pathtracer:
         specifier: 0.0.28
         version: 0.0.28(three-mesh-bvh@0.9.18(three@0.187.0))(three@0.187.0)(xatlas-web@0.1.0)
@@ -3118,6 +3121,12 @@ packages:
     resolution: {integrity: sha512-NHFiWnAbMJxNNpBwiO7jJVGDuqMxT9/oV8v57RR+fgBQShkJil5inGD8/xWy0hjLyHQyX1tu27QANhlz3KBqCg==}
     engines: {node: '>=6'}
 
+  three-bvh-csg@0.0.19:
+    resolution: {integrity: sha512-aYX12cVnkBV7QZFagoilf7VhL/w5VLFD2fqAYsAU1VyadMkAxjWYPsU+wOoNFc8krp+GI6PwAbT3yEeWTOu+KA==}
+    peerDependencies:
+      three: '>=0.179.0'
+      three-mesh-bvh: '>=0.9.11'
+
   three-gpu-pathtracer@0.0.28:
     resolution: {integrity: sha512-Ybfa6qpRIU2QP4EXQJaawYZzVN4raSFqsr9qhXXVSiCi59fjef0pyyXztYYWqAnX7bweKmD70p2xMEWehl019A==}
     peerDependencies:
@@ -5874,6 +5883,11 @@ snapshots:
   tailwindcss@4.3.5: {}
 
   tapable@2.3.4: {}
+
+  three-bvh-csg@0.0.19(three-mesh-bvh@0.9.18(three@0.187.0))(three@0.187.0):
+    dependencies:
+      three: 0.187.0
+      three-mesh-bvh: 0.9.18(three@0.187.0)
 
   three-gpu-pathtracer@0.0.28(three-mesh-bvh@0.9.18(three@0.187.0))(three@0.187.0)(xatlas-web@0.1.0):
     dependencies:

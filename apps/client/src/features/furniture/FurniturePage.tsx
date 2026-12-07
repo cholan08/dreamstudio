@@ -4,6 +4,7 @@ import { Armchair, Plus } from 'lucide-react';
 import { useFurniture } from '../../api/furniture';
 import { Button, EmptyState, Page, PageHeader, Spinner } from '../../components/ui';
 import { FurnitureForm } from './FurnitureForm';
+import { ModelImportDialog } from './ModelImportDialog';
 import { formatModelSize, ModelThumbnail } from './ModelThumbnail';
 
 /** The company's furniture library (3D models). Admins add and edit; everyone can browse. */
@@ -35,19 +36,18 @@ export function FurniturePage({ me }: { me: CurrentUser }) {
         }
       />
 
-      {editing !== null && (
-        <FurnitureForm
-          key={editing === 'new' ? 'new' : editing.id}
-          model={editing === 'new' ? undefined : editing}
-          onDone={() => setEditing(null)}
-        />
+      {editing === 'new' && <ModelImportDialog onClose={() => setEditing(null)} />}
+      {editing !== null && editing !== 'new' && (
+        <FurnitureForm key={editing.id} model={editing} onDone={() => setEditing(null)} />
       )}
 
       {isPending && <Spinner label="Loading models…" />}
       {error && <p className="text-sm text-red-600">{error.message}</p>}
       {models && models.length === 0 && (
         <EmptyState icon={Armchair} title="The library is empty">
-          {isAdmin ? 'Add the first 3D model (.glb).' : 'An admin can add models.'}
+          {isAdmin
+            ? 'Add the first 3D model — from 3D Warehouse or a file.'
+            : 'An admin can add models.'}
         </EmptyState>
       )}
 

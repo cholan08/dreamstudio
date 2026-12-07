@@ -1,14 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  CameraView,
-  Lighting,
-  PlacedObject,
-  SceneData,
-  SceneResponse,
-} from '@dreamstudio/shared';
+import type { SceneResponse } from '@dreamstudio/shared';
 import { putScene, sceneKey } from '../../api/scenes';
-import { useEditorStore, type Assignments } from './editorStore';
+import { sceneFromWork, useEditorStore, type SceneWork } from './editorStore';
 
 const SAVE_DELAY_MS = 800;
 
@@ -16,12 +10,23 @@ export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error';
 
 interface PendingSave {
   importId: string;
-  assignments: Assignments;
-  lighting: Lighting;
-  furniture: PlacedObject[];
-  views: CameraView[];
+  work: SceneWork;
   revision: number;
 }
+
+const currentWork = (): SceneWork => {
+  const state = useEditorStore.getState();
+  return {
+    assignments: state.assignments,
+    lighting: state.lighting,
+    furniture: state.furniture,
+    views: state.views,
+    ceilings: state.ceilings,
+    windows: state.windows,
+    wallPanels: state.wallPanels,
+    outsideView: state.outsideView,
+  };
+};
 
 /**
  * Saves the editor's choices automatically, shortly after each change.
@@ -37,21 +42,8 @@ export function useSceneAutosave(): { status: SaveStatus; retry: () => void } {
   const pending = useRef<PendingSave | null>(null);
 
   const save = useCallback(
-    async ({
-      importId: id,
-      assignments,
-      lighting,
-      furniture,
-      views,
-      revision: rev,
-    }: PendingSave) => {
-      const data: SceneData = {
-        schemaVersion: 1,
-        materials: assignments,
-        lighting,
-        furniture,
-        views,
-      };
+    async ({ importId: id, work, revision: rev }: PendingSave) => {
+      const data = sceneFromWork(work);
       // Keep the cache current, so coming back to this version shows the latest choices.
       queryClient.setQueryData<SceneResponse>(sceneKey(id), (old) => ({
         importId: id,
@@ -77,15 +69,7 @@ export function useSceneAutosave(): { status: SaveStatus; retry: () => void } {
   // Save a moment after the last change.
   useEffect(() => {
     if (!importId || revision === savedRevision) return;
-    const state = useEditorStore.getState();
-    pending.current = {
-      importId,
-      assignments: state.assignments,
-      lighting: state.lighting,
-      furniture: state.furniture,
-      views: state.views,
-      revision: state.revision,
-    };
+    pending.current = { importId, work: currentWork(), revision };
     const timer = setTimeout(() => {
       const next = pending.current;
       pending.current = null;
@@ -119,14 +103,7 @@ export function useSceneAutosave(): { status: SaveStatus; retry: () => void } {
   const retry = useCallback(() => {
     const state = useEditorStore.getState();
     if (state.importId) {
-      void save({
-        importId: state.importId,
-        assignments: state.assignments,
-        lighting: state.lighting,
-        furniture: state.furniture,
-        views: state.views,
-        revision: state.revision,
-      });
+      void save({ importId: state.importId, work: currentWork(), revision: state.revision });
     }
   }, [save]);
 
