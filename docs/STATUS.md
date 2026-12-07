@@ -1,10 +1,10 @@
 # Project Status
 
-**Last updated:** 2026-12-06 (Session 15)
+**Last updated:** 2026-12-07 (Railway MCP)
 
 ## Where we are
 
-**Phase:** v1 development (local) · **Built, waiting for the developer's check:** M2 Editor · M3 Materials · M4 Lighting · M5 Furniture · M7 Videos · **Session 15: new 3D workspace + the client's feedback list** (branch `workspace-v2`, committed; pull request to `main` open, not merged)
+**Phase:** v1 development (local) · **Built, waiting for the developer's check:** M2 Editor · M3 Materials · M4 Lighting · M5 Furniture · M7 Videos · **Session 15: new 3D workspace + the client's feedback list** (branch `workspace-v2`, committed and pushed; not merged into `main`)
 
 | Milestone                 | Status                                                                                                                                                                                                                                            |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -106,7 +106,7 @@
   3. **Photoreal image + video** with a window, a false ceiling and the view outside (not testable in headless Chrome — no WebGPU): does the outside view light the room, is the glass right, does the cove light glow?
   4. **Lighting:** Lighting tool → **Light this room for me**, then each mood, the switches / dimmers, a pendant over the island, a wall light, a colour LED; Present → **Lights**. Then a **Night photoreal image**: are the downlights, pendants and LED strips about as bright as in the live view? If not, tune `LUMEN_SCALE` (`apps/client/src/features/editor/lighting.ts`).
   5. **#18:** ask the client for **the COLLADA export folder that "did not read correctly"** (copy it into `samples/`). The sample kitchen reads correctly; the "raw" look comes from importing the `.dae` without its images folder — now warned before and after upload.
-  6. When happy: merge the pull request (`workspace-v2` → `main`) on GitHub.
+  6. Open the pull request (`workspace-v2` → `main`) on GitHub as `cholan08`; merge it when happy.
 - **Hosting — checked 2026-12-05:** the site answers on https://dreamstudio.xenoware.in (and the Railway address), the database is connected and first setup is done; `railway-hosting` and Sentry (PRs #1–#4) are merged into `main`. Left: make Railway deploy from `main`; `SENTRY_AUTH_TOKEN` if not added yet; materials / furniture on the live site. The Session 14 steps below are kept for reference.
 - **Hosting (Session 14) — developer:**
   1. Neon: create a branch `staging` (schema only if offered); copy its **pooled** connection string.
@@ -200,13 +200,13 @@
 - LED bars are visible in the live view and hidden in photoreal images; downlight trims, tracks, pendants, wall lights and lamps are real fixtures and show in images too.
 - Imports uploaded before the database (in `apps/server/.data/imports/`) are not in any project — safe to delete.
 - Node 24.13 → `@nestjs/schematics` engine warning. Fix: update Node.
-- Git: GitHub repository `cholan08/dreamstudio` (origin). Session 15 work is committed and pushed on branch `workspace-v2`, with a pull request to `main` (**not merged yet**).
+- Git: GitHub repository `cholan08/dreamstudio` (origin). Session 15 work is committed and pushed on branch `workspace-v2` (**not merged into `main` yet**).
 
 ## Accounts
 
 | Account                | Status                                         | Needed for                            |
 | ---------------------- | ---------------------------------------------- | ------------------------------------- |
-| Railway Hobby          | Developer has it                               | Server (Hosting phase)                |
+| Railway Hobby          | Developer has it, MCP added                    | Server (Hosting phase)                |
 | Neon                   | Developer has it, connected (dev branch + MCP) | Database                              |
 | Cloudflare (R2, Pages) | Developer has it                               | File storage + client (Hosting phase) |
 | GitHub                 | Developer has it (`cholan08/dreamstudio`)      | Code backup, pull requests            |

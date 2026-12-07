@@ -33,7 +33,7 @@ The developer wants every session documented — **main content only**. In every
 - **Client test files (2026-11-30):** a DXF project + Merino / Greenlam catalogues → built DXF import, decor-code matching and catalogue import. Waiting for the client's answers (see STATUS).
 - **M8 — re-import sync built** (parts matched by ID or place + size; work carried over automatically on re-import; manual Copy work). Next: **Hosting** (R2 + deployment) for client testing. R2 storage + online deployment are postponed to a separate **Hosting** step (before the client tests the app). Details: `docs/STATUS.md`.
 - **Hosting started (2026-12-04):** Railway project `dreamstudio` (Singapore) builds branch `railway-hosting`; one service serves API + built client; files on a Railway Volume (`/data`). Waiting for the developer's secrets (Neon `staging` branch). Setup: `docs/TECH-STACK.md` §8.
-- **Session 15 (2026-12-05), branch `workspace-v2` (committed; pull request to `main` open, not merged):** new 3D workspace (tool rail, drawers, inspector, camera dock, present mode) and the client's feedback list — Ctrl+click whole cabinet, groups, doors open / close, false ceilings, windows cut into walls + view outside, wall panels, furniture size / materials, 3D Warehouse drop-in import, COLLADA import fixes. Then **lighting**: one-click moods, switches + dimmers per group (also in Present mode), 8 placeable fixtures, cabinet lighting in one click, colour LEDs. Waiting for the developer's check (photoreal with windows / ceilings / new fixtures not yet tested; `LUMEN_SCALE` tuning).
+- **Session 15 (2026-12-05), branch `workspace-v2` (committed and pushed; not merged into `main`):** new 3D workspace (tool rail, drawers, inspector, camera dock, present mode) and the client's feedback list — Ctrl+click whole cabinet, groups, doors open / close, false ceilings, windows cut into walls + view outside, wall panels, furniture size / materials, 3D Warehouse drop-in import, COLLADA import fixes. Then **lighting**: one-click moods, switches + dimmers per group (also in Present mode), 8 placeable fixtures, cabinet lighting in one click, colour LEDs. Waiting for the developer's check (photoreal with windows / ceilings / new fixtures not yet tested; `LUMEN_SCALE` tuning).
 
 ## Stack (summary)
 
@@ -148,3 +148,8 @@ Windows 11, Node 24.13 (24.15+ recommended — `@nestjs/schematics` warns below 
 - Use it only for the DreamStudio project and its **dev** branch (test data). Never connect it to the production branch or client data — Neon recommends MCP for development only.
 - Ask the developer before anything that deletes or resets (projects, branches, tables, data).
 - Production database credentials are set by the developer directly in Railway — never passed through the chat.
+
+**Railway MCP server** is also in `.mcp.json`: the Railway CLI's local server (`railway mcp local`; CLI installed with `npm install -g @railway/cli`, sign-in with `railway login`; no secrets in the file). The old `@railway/mcp-server` package is deprecated. Rules:
+
+- Use it only for the `dreamstudio` project. That service is **live**: ask the developer before changing settings, deploying, or removing anything.
+- Never read variable values: `list_variables` is blocked in `.claude/settings.local.json`; do not run `railway variables` either.

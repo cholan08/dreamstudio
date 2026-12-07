@@ -341,4 +341,15 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 **Git (2026-12-06)**
 
-- Session 15 committed on branch `workspace-v2` and pushed; pull request to `main` opened (merge after the developer's browser check).
+- Session 15 committed on branch `workspace-v2` and pushed; pull request to `main` not created (`gh` has read-only access) — the developer opens it, and merges after the browser check.
+
+## 2026-12-07 — Railway MCP server
+
+**Created**
+
+- Railway CLI 5.77.3 installed; `railway` server added to `.mcp.json`; `list_variables` blocked in the local Claude settings.
+
+**Decisions**
+
+- Use the CLI's local server (`railway mcp local`), not the hosted one at mcp.railway.com: it has service settings, scaling and logs.
+- Variable values are never read through Claude (they hold secrets).
