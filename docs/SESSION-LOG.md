@@ -278,6 +278,22 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 ---
 
+## Session 14 (continued) — 2026-12-04 (hosting finished)
+
+**Created**
+
+- Railway redeployed from `main` (`9cea5cd`, PR #4): browser source maps now upload to Sentry (confirmed in the build log)
+- SSH key `dreamstudio-dev-laptop` registered with Railway (for `railway ssh`)
+- Hosted starter libraries: 25 ambientCG materials + 28 Poly Haven furniture models (seed scripts run on Railway)
+- Local: switched to `main`; stray npm `package-lock.json` removed
+
+**Decisions**
+
+- Railway builds from `main`; changes go in through pull requests.
+- Seed scripts run with `railway ssh` from a network that allows outgoing port 22.
+
+---
+
 ## Session 15 — 2026-12-05 (new workspace + client feedback)
 
 **Created**
@@ -353,3 +369,13 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - Use the CLI's local server (`railway mcp local`), not the hosted one at mcp.railway.com: it has service settings, scaling and logs.
 - Variable values are never read through Claude (they hold secrets).
+
+## 2026-12-08 — docs brought up to date
+
+**Created**
+
+- Local `main` fast-forwarded to GitHub (`b17c252`, PR #5); the hosting notes kept only on this computer merged into the docs (Session 14 continued entry, STATUS, CLAUDE.md).
+
+**Decisions**
+
+- AI work (Step 0 + Step A on `feat/ai-foundation`) exists only on the developer's other computer; it is pushed from there before work continues here.
