@@ -1,5 +1,7 @@
 import { Keyboard } from 'lucide-react';
+import { useAiStatus } from '../../../api/ai';
 import { cx } from '../../../components/ui';
+import { aiAvailability } from '../../ai/availability';
 import { useEditorStore } from '../editorStore';
 import { TOOLS, type ToolInfo } from './tools';
 
@@ -11,6 +13,9 @@ export function ToolRail({ onShowShortcuts }: { onShowShortcuts: () => void }) {
   const tool = useEditorStore((state) => state.tool);
   const drawerOpen = useEditorStore((state) => state.drawerOpen);
   const setTool = useEditorStore((state) => state.setTool);
+  // The Assistant shows only when the company has AI features on.
+  const aiStatus = useAiStatus();
+  const assistantVisible = aiAvailability(aiStatus.data, 'claude').visible;
 
   const button = (info: ToolInfo) => {
     const active = tool === info.id;
@@ -51,7 +56,9 @@ export function ToolRail({ onShowShortcuts }: { onShowShortcuts: () => void }) {
   };
 
   const group = (name: ToolInfo['group']) =>
-    TOOLS.filter((info) => info.group === name).map(button);
+    TOOLS.filter(
+      (info) => info.group === name && (info.id !== 'assistant' || assistantVisible),
+    ).map(button);
 
   return (
     <nav className="flex w-[72px] shrink-0 flex-col items-stretch gap-1 overflow-y-auto border-r border-neutral-200 bg-white px-2 py-3">

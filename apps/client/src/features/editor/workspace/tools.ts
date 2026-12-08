@@ -8,6 +8,7 @@ import {
   MousePointer2,
   Palette,
   PanelTop,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import type { ToolId } from '../editorStore';
@@ -70,6 +71,14 @@ export const TOOLS: ToolInfo[] = [
     icon: Lightbulb,
     key: '6',
     description: 'Moods, switches, light fixtures, cabinet LEDs, sun',
+    group: 'design',
+  },
+  {
+    id: 'assistant',
+    label: 'Assistant',
+    icon: Sparkles,
+    key: '8',
+    description: 'Type what to change — the AI does it, one Undo takes it back',
     group: 'design',
   },
   {

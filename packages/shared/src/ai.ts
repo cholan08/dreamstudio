@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { lightGroupSchema, lightingMoodSchema } from './lighting.js';
+import { ceilingTemplateSchema, colorFinishSchema, outsideSceneSchema } from './room.js';
 
 /**
  * AI features (Phase 2, docs/AI-PLAN.md). Every call goes through the server, is recorded with
@@ -129,3 +131,166 @@ export const materialSuggestionsResponseSchema = z.object({
 /** `POST …/material-suggestions` — `all`: also check materials that already have a match. */
 export const runMaterialMatchSchema = z.object({ all: z.boolean().default(false) });
 export type RunMaterialMatch = z.infer<typeof runMaterialMatchSchema>;
+
+// --- Step B: design assistant -----------------------------------------------------------------
+
+/**
+ * What a material command changes: the designer's selection, or one of the ready-made groups of
+ * the Select tool (`selectionGroups.ts` in the client uses the same ids).
+ */
+export const ASSISTANT_TARGETS = [
+  'selection',
+  'base-units',
+  'upper-units',
+  'tall-units',
+  'base-doors',
+  'upper-doors',
+  'tall-doors',
+  'base-body',
+  'upper-body',
+  'handles',
+  'countertops',
+  'appliances',
+  'walls',
+  'floor',
+  'ceiling',
+] as const;
+export const assistantTargetSchema = z.enum(ASSISTANT_TARGETS);
+export type AssistantTarget = z.infer<typeof assistantTargetSchema>;
+
+/** What the assistant can do (each runs an existing editor action). */
+export const ASSISTANT_ACTIONS = [
+  'material',
+  'colour',
+  'resetMaterial',
+  'mood',
+  'switch',
+  'lightRoom',
+  'cabinetLights',
+  'ceiling',
+  'outsideView',
+  'placeFurniture',
+] as const;
+export const assistantActionSchema = z.enum(ASSISTANT_ACTIONS);
+export type AssistantAction = z.infer<typeof assistantActionSchema>;
+
+/** LED strips for every fitting cabinet: under / above wall units, inside, toe-kick. */
+export const cabinetLightKindSchema = z.enum(['under', 'top', 'inside', 'toe']);
+
+/** Most commands per answer (more are dropped). */
+export const MAX_ASSISTANT_COMMANDS = 20;
+export const MAX_ASSISTANT_MESSAGE = 1000;
+/** Earlier turns sent with a message, as plain text. */
+export const MAX_ASSISTANT_RECENT = 6;
+
+/**
+ * One change, as the server returns it (library references already turned into IDs). A flat
+ * object: only the fields of its action are set, the rest are null.
+ */
+export const assistantCommandSchema = z.object({
+  action: assistantActionSchema,
+  /** material, colour, resetMaterial */
+  target: assistantTargetSchema.nullable(),
+  /** material: library material ID */
+  materialId: z.string().nullable(),
+  /** colour */
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .nullable(),
+  finish: colorFinishSchema.nullable(),
+  /** mood */
+  mood: lightingMoodSchema.nullable(),
+  /** switch: group, on / off, dimmer 0–1 */
+  group: lightGroupSchema.nullable(),
+  on: z.boolean().nullable(),
+  dim: z.number().min(0).max(1).nullable(),
+  /** cabinetLights */
+  cabinetLights: cabinetLightKindSchema.nullable(),
+  /** ceiling */
+  ceiling: ceilingTemplateSchema.nullable(),
+  /** outsideView */
+  outsideScene: outsideSceneSchema.nullable(),
+  /** placeFurniture: furniture library model ID */
+  modelId: z.string().nullable(),
+});
+export type AssistantCommand = z.infer<typeof assistantCommandSchema>;
+
+/**
+ * The room as the assistant sees it, made in the browser (`features/ai/sceneSummary.ts`). Only
+ * names, counts and current looks: no file names, no customer data.
+ */
+export const assistantSceneSchema = z.object({
+  /** Inside of the room, width × height × depth in metres. */
+  roomSizeM: z.tuple([z.number(), z.number(), z.number()]).nullable(),
+  units: z.object({
+    base: z.number().int().min(0),
+    upper: z.number().int().min(0),
+    tall: z.number().int().min(0),
+    appliances: z.number().int().min(0),
+  }),
+  groups: z
+    .array(
+      z.object({
+        id: assistantTargetSchema,
+        label: z.string().max(80),
+        parts: z.number().int().min(0),
+        /** What most of its parts show now, e.g. "Oak Natural (library)" or "colour #ffffff gloss". */
+        material: z.string().max(160),
+      }),
+    )
+    .max(ASSISTANT_TARGETS.length),
+  selection: z.object({
+    parts: z.number().int().min(0),
+    /** e.g. "3 cabinets", or "nothing selected". */
+    description: z.string().max(200),
+  }),
+  lighting: z.object({
+    mood: lightingMoodSchema.nullable(),
+    sunOn: z.boolean(),
+    switches: z
+      .array(
+        z.object({
+          group: lightGroupSchema,
+          lights: z.number().int().min(0),
+          on: z.boolean(),
+          dimPercent: z.number().min(0).max(100),
+        }),
+      )
+      .max(lightGroupSchema.options.length),
+  }),
+  ceilings: z.array(ceilingTemplateSchema).max(50),
+  windows: z.number().int().min(0),
+  wallPanels: z.number().int().min(0),
+  outsideView: outsideSceneSchema,
+  furniture: z.array(z.string().max(80)).max(100),
+});
+export type AssistantScene = z.infer<typeof assistantSceneSchema>;
+
+export const assistantTurnSchema = z.object({
+  role: z.enum(['designer', 'assistant']),
+  text: z.string().max(2000),
+});
+export type AssistantTurn = z.infer<typeof assistantTurnSchema>;
+
+/** `POST /api/ai/assistant` */
+export const assistantRequestSchema = z.object({
+  importId: z.string().uuid(),
+  message: z
+    .string()
+    .trim()
+    .min(1, 'Type what you would like to change.')
+    .max(MAX_ASSISTANT_MESSAGE, `Keep it under ${MAX_ASSISTANT_MESSAGE} characters.`),
+  recent: z.array(assistantTurnSchema).max(MAX_ASSISTANT_RECENT),
+  scene: assistantSceneSchema,
+});
+export type AssistantRequest = z.infer<typeof assistantRequestSchema>;
+
+export const assistantResponseSchema = z.object({
+  /** Short answer for the designer. */
+  reply: z.string(),
+  commands: z.array(assistantCommandSchema).max(MAX_ASSISTANT_COMMANDS),
+  /** Commands left out because they named something that is not in the libraries. */
+  dropped: z.number().int().min(0),
+});
+export type AssistantResponse = z.infer<typeof assistantResponseSchema>;

@@ -216,6 +216,26 @@ export function freeArea(
 }
 
 /**
+ * A false ceiling of this template at a floor-plan spot: on a ceiling that is already there it
+ * changes that one (never two on top of each other — their surfaces would flicker); otherwise a
+ * new one, which for board ceilings fills only the part of the room no other one covers.
+ * `room` = between the walls. Used by clicks in the room and by the design assistant.
+ */
+export function ceilingForRoom(
+  template: CeilingTemplate,
+  spot: [number, number],
+  room: PlanRect,
+  ceilings: CeilingFeature[],
+): { change: CeilingFeature } | { add: CeilingFeature } {
+  const existing = ceilingToChange(ceilings, spot, template);
+  if (existing) return { change: withTemplate(existing, template) };
+  const area = isBoardCeiling(template) ? freeArea(spot, room, ceilings) : room;
+  return {
+    add: makeCeiling(template, spot, [area.minX, 0, area.minZ], [area.maxX, 0, area.maxZ]),
+  };
+}
+
+/**
  * How many earlier ceilings each ceiling lies over (0 = none): it hangs `CEILING_LAYER_M` lower
  * and narrower per layer, so overlapping ceilings never flicker.
  */

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
 import { AiModule } from './ai/ai.module';
+import { AiAssistantModule } from './ai-assistant/ai-assistant.module';
 import { AiMaterialsModule } from './ai-materials/ai-materials.module';
 import { AuthModule } from './auth/auth.module';
 import { CompanyModule } from './company/company.module';
@@ -34,6 +35,7 @@ import { UsersModule } from './users/users.module';
     CompanyModule,
     AiModule,
     AiMaterialsModule,
+    AiAssistantModule,
   ],
   // Reports unexpected errors to Sentry. HttpExceptions (401, 404, validation…) are normal
   // responses and are not reported.
