@@ -455,3 +455,14 @@ Current state and next steps: [STATUS.md](STATUS.md).
 **Decisions**
 
 - The AI work goes into `main` through a pull request, like all changes.
+
+## 2026-12-09 — AI work deployed
+
+**Created**
+
+- PR #7 (`feat/ai-foundation`) merged into `main`; Railway redeployed by hand (`railway redeploy --from-source -y`, commit `1ad1335`). Migrations `ai_foundation` and `ai_material_suggestions` applied on the Railway database; app started, `/api/health` 200.
+- This folder is now linked to the Railway service (`railway link`, project / service `dreamstudio`, environment `production`).
+
+**Decisions**
+
+- Merges still do not deploy by themselves (Railway GitHub App not installed); deploy by hand after each merge.

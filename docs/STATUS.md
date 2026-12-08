@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-08 (AI Steps 0 + A committed; notes from both computers merged)
+**Last updated:** 2026-12-09 (AI Steps 0 + A merged, PR #7, and deployed)
 
 ## Where we are
 
@@ -20,7 +20,7 @@
 | **M8 — Sync + launch**    | **Re-import sync built** (materials matched part by part by ID or place + size; lighting, furniture, views copied; report; manual copy). Launch part = Hosting + client testing                                                    |
 | **Hosting**               | **Live** — https://dreamstudio.xenoware.in, Railway (Singapore) builds `main`; server also serves the client; files on a Railway Volume; Sentry on (with browser source maps); starter materials + furniture added                 |
 | **Client feedback (S15)** | **Built**, merged into `main` (PR #5) and deployed — new workspace, whole-cabinet selection, doors open / close, false ceilings, windows + outside view, wall panels, furniture editing, 3D Warehouse import, COLLADA import fixes |
-| **Phase 2 — AI features** | **Step 0 + A built** — AI switch, monthly limit, usage records; Materials → Match with AI. Branch `feat/ai-foundation` → pull request into `main`. Needs `ANTHROPIC_API_KEY`                                                       |
+| **Phase 2 — AI features** | **Step 0 + A built** — AI switch, monthly limit, usage records; Materials → Match with AI. Merged into `main` (PR #7) and deployed 2026-12-09. Needs `ANTHROPIC_API_KEY`                                                           |
 
 ## What works today
 
