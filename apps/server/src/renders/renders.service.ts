@@ -154,6 +154,81 @@ export class RendersService {
     return toRecord(saved);
   }
 
+  /** A saved image's file and its preview (for AI upscaling). Not for videos. */
+  async readImage(companyId: string, id: string) {
+    const render = await this.findOwned(companyId, id);
+    if (render.type !== 'IMAGE') throw new BadRequestException('Only images can be upscaled.');
+    const bytes = await this.readAll(render.fileKey);
+    if (!bytes) throw new NotFoundException('The image file is missing.');
+    const thumbnail = render.thumbnailKey ? await this.readAll(render.thumbnailKey) : null;
+    return { render, bytes, thumbnail };
+  }
+
+  /**
+   * Saves a new image made from another one (AI upscaling): same version and settings, the new
+   * size, `upscaledFrom` = the source, and a copy of its preview.
+   */
+  async storeDerived(
+    source: Render,
+    userId: string | null,
+    bytes: Buffer,
+    size: { width: number; height: number },
+    thumbnail: Buffer | null,
+  ): Promise<RenderRecord> {
+    const format: MediaFormat | null = isPng(bytes) ? 'png' : isJpeg(bytes) ? 'jpeg' : null;
+    if (!format) throw new BadRequestException('The upscaled image is not a JPEG or PNG file.');
+    const user = userId
+      ? await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { id: true, name: true },
+        })
+      : null;
+    const settings = {
+      ...(source.settings as unknown as RenderSettings),
+      size: '4k',
+      format,
+      width: size.width,
+      height: size.height,
+      upscaledFrom: source.id,
+    } satisfies RenderSettings;
+    const render = await this.prisma.render.create({
+      data: {
+        importId: source.importId,
+        type: 'IMAGE',
+        format,
+        width: size.width,
+        height: size.height,
+        settings: settings as unknown as Prisma.InputJsonValue,
+        fileKey: '',
+        createdById: user?.id ?? null,
+        createdByName: user?.name ?? source.createdByName,
+      },
+    });
+    const fileKey = `renders/${render.id}/image.${EXTENSIONS[format]}`;
+    const thumbnailKey = thumbnail ? `renders/${render.id}/thumbnail.jpg` : null;
+    try {
+      await this.storage.put(fileKey, bytes);
+      if (thumbnail && thumbnailKey) await this.storage.put(thumbnailKey, thumbnail);
+    } catch (error) {
+      await this.prisma.render.delete({ where: { id: render.id } });
+      throw error;
+    }
+    const saved = await this.prisma.render.update({
+      where: { id: render.id },
+      data: { fileKey, thumbnailKey },
+      include: { import: { select: { version: true } } },
+    });
+    return toRecord(saved);
+  }
+
+  private async readAll(key: string): Promise<Buffer | null> {
+    const file = await this.storage.openStream(key);
+    if (!file) return null;
+    const chunks: Buffer[] = [];
+    for await (const chunk of file.stream) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks);
+  }
+
   async open(companyId: string, id: string, what: 'file' | 'thumbnail') {
     const render = await this.findOwned(companyId, id);
     const key = what === 'file' ? render.fileKey : render.thumbnailKey;

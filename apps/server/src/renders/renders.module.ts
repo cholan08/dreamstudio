@@ -7,5 +7,6 @@ import { RendersService } from './renders.service';
   imports: [StorageModule],
   controllers: [RendersController],
   providers: [RendersService],
+  exports: [RendersService],
 })
 export class RendersModule {}

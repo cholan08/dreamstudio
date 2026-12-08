@@ -294,3 +294,56 @@ export const assistantResponseSchema = z.object({
   dropped: z.number().int().min(0),
 });
 export type AssistantResponse = z.infer<typeof assistantResponseSchema>;
+
+// --- Step C: 4K upscaling (fal.ai, non-generative) -------------------------------------------------
+
+/** fal endpoint: Topaz "precision" = classic upscaling that stays true to the source pixels. */
+export const UPSCALE_ENDPOINT = 'topaz/upscale/image/precision';
+/** fal's price: $0.08 per started 24 megapixels of output (fal model page, checked 2026-12-09). */
+export const UPSCALE_USD_PER_24_MP = 0.08;
+/** The short side of a 4K image (3840 × 2160). */
+export const UPSCALE_SHORT_SIDE = 2160;
+
+/**
+ * The 4K size for an image: factor = 2160 ÷ its short side, sides rounded to even numbers.
+ * Null when the image is already 4K or larger (or the factor would be above fal's 4×).
+ */
+export function upscaleTarget(
+  width: number,
+  height: number,
+): { factor: number; width: number; height: number } | null {
+  const short = Math.min(width, height);
+  if (short <= 0 || short >= UPSCALE_SHORT_SIDE) return null;
+  const factor = UPSCALE_SHORT_SIDE / short;
+  if (factor > 4) return null;
+  const even = (value: number) => Math.round(value / 2) * 2;
+  return { factor, width: even(width * factor), height: even(height * factor) };
+}
+
+/** What fal charges for an output of this size, in US dollars. */
+export function upscaleCostUsd(outputWidth: number, outputHeight: number): number {
+  const megapixels = (outputWidth * outputHeight) / 1_000_000;
+  return Math.max(1, Math.ceil(megapixels / 24)) * UPSCALE_USD_PER_24_MP;
+}
+
+export const aiJobStatusSchema = z.enum(['QUEUED', 'RUNNING', 'SAVING', 'DONE', 'FAILED']);
+export type AiJobStatus = z.infer<typeof aiJobStatusSchema>;
+
+/** A longer AI task (4K upscaling), as the browser sees it while polling. */
+export const aiJobSchema = z.object({
+  id: z.string(),
+  feature: aiFeatureSchema,
+  status: aiJobStatusSchema,
+  /** The image it works on (upscaling). */
+  sourceId: z.string().nullable(),
+  /** The new image when done. */
+  resultId: z.string().nullable(),
+  /** Short message for the designer when it failed. */
+  error: z.string().nullable(),
+  createdAt: z.string(),
+  finishedAt: z.string().nullable(),
+});
+export type AiJob = z.infer<typeof aiJobSchema>;
+
+export const isOpenAiJob = (job: Pick<AiJob, 'status'>) =>
+  job.status === 'QUEUED' || job.status === 'RUNNING' || job.status === 'SAVING';
