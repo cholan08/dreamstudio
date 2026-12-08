@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Library, Paintbrush, Search, Shapes } from 'lucide-react';
+import { Library, Paintbrush, Search, Shapes, Sparkles } from 'lucide-react';
 import {
   MATERIAL_CATEGORY_LABELS,
   type ColorFinish,
   type MaterialAssignment,
   type MaterialCategory,
 } from '@dreamstudio/shared';
+import { useAiStatus } from '../../../api/ai';
 import { materialMapUrl } from '../../../api/materials';
 import { cx } from '../../../components/ui';
+import { AiMaterialMatchDialog } from '../../ai/AiMaterialMatchDialog';
+import { aiAvailability } from '../../ai/availability';
 import { setDragPayload } from '../dragPayload';
 import { aliasFor, effectiveMaterialKey, useEditorStore } from '../editorStore';
 import { COLOR_PRESETS, FINISHES } from '../materials';
@@ -27,6 +30,9 @@ export function MaterialsDrawer() {
   const [category, setCategory] = useState<MaterialCategory | 'ALL'>('ALL');
   const [finish, setFinish] = useState<ColorFinish>('satin');
   const [customColor, setCustomColor] = useState('#b8a58c');
+  const [matching, setMatching] = useState(false);
+  const { data: aiStatus } = useAiStatus();
+  const ai = aiAvailability(aiStatus, 'claude');
 
   // The material all selected parts share (to mark it), if they share one.
   const keys = selected.filter((key) => model?.parts[key]);
@@ -135,7 +141,26 @@ export function MaterialsDrawer() {
       </Section>
 
       {model && model.sourceMaterials.length > 0 && (
-        <Section title="From this design" icon={Shapes}>
+        <Section
+          title="From this design"
+          icon={Shapes}
+          action={
+            ai.visible && (
+              <button
+                type="button"
+                onClick={() => setMatching(true)}
+                title={
+                  ai.disabledReason ??
+                  'Let AI suggest a library material for each material of this design'
+                }
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-accent transition hover:bg-accent-soft"
+              >
+                <Sparkles size={12} /> Match with AI
+              </button>
+            )
+          }
+        >
+          {matching && <AiMaterialMatchDialog onClose={() => setMatching(false)} />}
           <div className="grid grid-cols-5 gap-1.5">
             {model.sourceMaterials.map((material) => (
               <button

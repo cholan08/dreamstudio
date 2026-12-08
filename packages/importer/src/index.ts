@@ -21,6 +21,7 @@ export { ImportError } from './errors.js';
 export { HIDDEN_BY_DEFAULT_CATEGORIES, parsePartName } from './names.js';
 export { IMPORTER_VERSION } from './version.js';
 export { classifyLayer, parseDxf, readableLayerName } from './dxf.js';
+export { readDesignMaterials, type DesignMaterial } from './material-images.js';
 export {
   carryOverScene,
   MATCH_TOLERANCE_M,

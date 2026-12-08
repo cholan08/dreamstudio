@@ -9,6 +9,7 @@ import {
 } from '@dreamstudio/shared';
 import { companyLogoUrl, loadCompanyLogo, useCompany, useSaveCompany } from '../../api/company';
 import { Field } from '../../components/Field';
+import { AiSettingsCard } from '../ai/AiSettingsCard';
 import { drawTitleCard } from '../video/titleCard';
 
 /** Company name and branding (logo, colour, video texts). Admins edit; others see it. */
@@ -26,6 +27,7 @@ export function CompanyPage({ me }: { me: CurrentUser }) {
       {company && (
         <CompanyForm key={company.updatedAt} company={company} canEdit={me.role === 'admin'} />
       )}
+      <AiSettingsCard isAdmin={me.role === 'admin'} />
     </Page>
   );
 }

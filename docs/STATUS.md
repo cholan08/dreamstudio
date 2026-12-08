@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-08 (docs merged after PR #5)
+**Last updated:** 2026-12-08 (AI Steps 0 + A committed; notes from both computers merged)
 
 ## Where we are
 
@@ -20,7 +20,7 @@
 | **M8 — Sync + launch**    | **Re-import sync built** (materials matched part by part by ID or place + size; lighting, furniture, views copied; report; manual copy). Launch part = Hosting + client testing                                                    |
 | **Hosting**               | **Live** — https://dreamstudio.xenoware.in, Railway (Singapore) builds `main`; server also serves the client; files on a Railway Volume; Sentry on (with browser source maps); starter materials + furniture added                 |
 | **Client feedback (S15)** | **Built**, merged into `main` (PR #5) and deployed — new workspace, whole-cabinet selection, doors open / close, false ceilings, windows + outside view, wall panels, furniture editing, 3D Warehouse import, COLLADA import fixes |
-| Phase 2 — AI features     | After v1                                                                                                                                                                                                                           |
+| **Phase 2 — AI features** | **Step 0 + A built** — AI switch, monthly limit, usage records; Materials → Match with AI. Branch `feat/ai-foundation` → pull request into `main`. Needs `ANTHROPIC_API_KEY`                                                       |
 
 ## What works today
 
@@ -100,6 +100,10 @@
 
 ## Next steps (in order)
 
+- **Grok test mode (2026-12-08, local only):** until there is a Claude key, the developer can test AI features with Grok: add `AI_TEST_PROVIDER=grok`, `XAI_API_KEY=…` (and optionally `XAI_MODEL=grok-4.7`) to `apps/server/.env`, restart `pnpm dev`. The Company page and the Match window then say "Test mode". **Only with test designs — not the client's projects** (the client agreed to Anthropic / fal.ai, not xAI). Ignored on Railway.
+- **Phase 2 AI — Step A material matching built (2026-12-08, same branch, not merged):** project → **Materials** tool → "From this design" → **Match with AI**: Claude suggests a library material for every design material without a match yet (name + texture picture; decor-code matches and remembered choices are skipped). Each row: Accept (= remembered choice, in every project), pick another, or Skip; "Accept all Same decor". Suggestions are stored per version and marked out of date when the library changes. Migration `ai_material_suggestions` applied on the dev branch. **Not yet tried with the real Claude** (no API key yet) — checked with a stand-in. **Developer:** add `ANTHROPIC_API_KEY` to `apps/server/.env`, restart `pnpm dev`, open a project → Materials → Match with AI → Find matches; check the suggestions and the cost on the Company page. Next: **Step B design assistant**.
+- **Phase 2 AI — Step 0 foundation built (2026-12-08, branch `feat/ai-foundation`, not merged):** Company page → **AI features** card (on / off, monthly limit in US $, this month's use per feature + latest uses; designers see the use, only admins change it). Server: `apps/server/src/ai/` (switch + limit checks, usage records, Claude client). Database migration `ai_foundation` applied on the Neon **dev** branch (staging / production get it on deploy). **Developer:** (1) restart `pnpm dev` (new packages `@anthropic-ai/sdk`, `vitest`); (2) create an Anthropic Console account + API key and put it in `apps/server/.env` and Railway as `ANTHROPIC_API_KEY` (never in the chat); (3) look at the Company page. Next: **Step A material matching**.
+- **Phase 2 AI — plan approved (2026-12-08):** [AI-PLAN.md](AI-PLAN.md). Order: Step 0 foundation (company AI switch, monthly limit, usage records) → A material matching → B design assistant → C 4K upscaling → D creators for admins. Starts when the developer says so. Before Step 0: the developer creates an Anthropic Console account (API key) and, before Step C, a fal.ai account; keys go into Railway variables `ANTHROPIC_API_KEY`, `FAL_KEY`. AI-PLAN.md Part 1 also lists everything still open in v1.
 - **Session 15 — developer:**
   1. **Restart `pnpm dev`** — new packages (`@sentry/*` from GitHub's `main`, `three-bvh-csg`). Local `main` was fast-forwarded to GitHub (Session 14 work) before this session.
   2. Try the new workspace (on `main`, also live) in Chrome / Edge with the client's real kitchen: Ctrl+click a cabinet, Select groups, doors (hinge sides right?), ceiling templates in Walk mode, a window and a wall panel, the view outside, Add model → 3D Warehouse (a real download), Present mode.
@@ -107,8 +111,7 @@
   4. **Lighting:** Lighting tool → **Light this room for me**, then each mood, the switches / dimmers, a pendant over the island, a wall light, a colour LED; Present → **Lights**. Then a **Night photoreal image**: are the downlights, pendants and LED strips about as bright as in the live view? If not, tune `LUMEN_SCALE` (`apps/client/src/features/editor/lighting.ts`).
   5. **#18:** ask the client for **the COLLADA export folder that "did not read correctly"** (copy it into `samples/`). The sample kitchen reads correctly; the "raw" look comes from importing the `.dae` without its images folder — now warned before and after upload.
   6. ~~Open the pull request~~ — done: PR #5 merged into `main` on 2026-12-07; Railway deployed it (deploy succeeded 21:22, site answers).
-- **AI features (reported 2026-12-08, other computer):** Step 0 (AI switch, monthly limit, usage log) and Step A (Match with AI) are said to be built on branch `feat/ai-foundation` on the developer's other computer — **not pushed yet**, not on this computer or GitHub. Push it from there, then fetch it here; update PRODUCT / TECH-STACK and the "No AI in v1" rule in CLAUDE.md to match the client's agreement (Anthropic + fal.ai).
-- **Hosting — done (Sessions 14–15):** PRs #1–#5 merged into `main`; Railway builds `main`; secrets, DNS, setup page and Sentry (incl. browser source maps) are done.
+- **Hosting — done (Sessions 14–15):** PRs #1–#5 merged into `main`; Railway builds `main`; secrets, DNS, setup page and Sentry (incl. browser source maps) are done. Merges do **not** deploy by themselves until the developer installs the **Railway GitHub App** on `cholan08/dreamstudio` (as `cholan08`: https://github.com/apps/railway-app; status was `NO_INSTALLATION` on 2026-12-07) — until then deploy by hand with `railway redeploy --from-source -y`.
   - **Starter libraries seeded on Railway:** 25 materials (ambientCG) + 28 furniture models (Poly Haven), about 110 MB on the volume (4.6 GB). Seeds ran with `railway ssh` (CLI 5.x: needs the registered SSH key `dreamstudio-dev-laptop` and **outgoing port 22** — worked over the mobile hotspot). The client's own materials / models come later.
   - Note: some networks block outgoing ports **5432 and 22**: the **local** server cannot reach Neon (sign-in / setup give 500, `/api/health` works) and `railway ssh` times out. Use another network, or the Railway address.
   - Next code work (suggested): gzip responses (JS bundle ≈ 3 MB, ≈ 0.9 MB gzipped); "change my password" for users. Later: R2 or a Railway Bucket for files, Cloudflare Pages.
@@ -164,6 +167,9 @@
 - Users cannot change their own password yet, and there is no "forgot password" (needs email sending) — admins set first passwords. Add later.
 - Production login across two domains (Cloudflare Pages + Railway) needs same-site cookies: plan is to route `/api` through the client's domain (proxy) in the test deployment.
 - Two people editing the same version at once: the last save wins.
+- Every project load logs one browser error ("removeChild … not a child of this node"): the "Loading the 3D model" overlay (`LoadingModel` in `EditorCanvas.tsx`, a drei `<Html>` in the Suspense fallback) is unmounted mid-render. Harmless, but it would reach Sentry — fix: draw that overlay outside the Canvas.
+- AI monthly limit is soft: a call already running when the limit is reached still finishes (a month can end a few cents above the limit). Claude prices are in a table in `apps/server/src/ai/pricing.ts` — update it if Anthropic changes prices.
+- Railway: merges into `main` do not deploy automatically until the Railway GitHub App is installed on the repo — start deploys by hand until then.
 - Walk mode has no walls yet (you can walk through them).
 - Real-size texture coordinates use a box projection: upright faces have "up" as texture up; on horizontal faces (countertops, shelves) the grain direction cannot be chosen yet. Curved parts (handles) may show seams.
 - Texture images are stored as uploaded (no resizing yet) — keep them ≤ 2048 px for speed.
