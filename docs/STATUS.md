@@ -1,30 +1,30 @@
 # Project Status
 
-**Last updated:** 2026-12-07 (Railway MCP)
+**Last updated:** 2026-12-08 (docs merged after PR #5)
 
 ## Where we are
 
-**Phase:** v1 development (local) · **Built, waiting for the developer's check:** M2 Editor · M3 Materials · M4 Lighting · M5 Furniture · M7 Videos · **Session 15: new 3D workspace + the client's feedback list** (branch `workspace-v2`, committed and pushed; not merged into `main`)
+**Phase:** v1 development · **online for testing** at https://dreamstudio.xenoware.in · **Built, waiting for the developer's check:** M2 Editor · M3 Materials · M4 Lighting · M5 Furniture · M7 Videos · **Session 15: new 3D workspace + the client's feedback list** (merged into `main`, PR #5, 2026-12-07; deployed)
 
-| Milestone                 | Status                                                                                                                                                                                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Planning                  | Done                                                                                                                                                                                                                                              |
-| M0 — Setup + learning     | Code setup done; Three.js learning continues                                                                                                                                                                                                      |
-| M1 — Import               | **Done locally** — import, projects, versions, login. R2 + deployment moved to Hosting                                                                                                                                                            |
-| **M2 — Editor**           | **In progress** — first version built (camera modes, select, materials, undo, autosave); developer to try it                                                                                                                                      |
-| **M3 — Materials**        | **Built** — library, Materials page, library in the editor, remembered choices, 25 starter CC0 materials. Client's real materials to add later                                                                                                    |
-| **M4 — Lighting**         | **Built** — environment presets, sun with shadows, ceiling lights, LED strips, exposure. **Session 15:** moods, switches + dimmers, 8 fixtures, cabinet lighting in one click, colour LEDs; brightness needs tuning by eye                        |
-| **M5 — Furniture**        | **Built** — model library (Furniture page), 28 starter CC0 models, place by clicking, move / turn, duplicate, remove, saved per version                                                                                                           |
-| **M6 — Photoreal images** | **Works** (developer checked) — saved views, path tracer + denoiser (WebGPU), HD / 2K / 4K, room light, auto brightness, watermark, images saved per project                                                                                      |
-| **M7 — Videos**           | **Built** — camera path through saved views, preview, MP4 (H.264), intro / outro, logo; **Quick** (live view) and **Photoreal** (path traced) looks; Company settings page                                                                        |
-| **M8 — Sync + launch**    | **Re-import sync built** (materials matched part by part by ID or place + size; lighting, furniture, views copied; report; manual copy). Launch part = Hosting + client testing                                                                   |
-| **Hosting**               | **Live for testing** (checked 2026-12-05) — https://dreamstudio.xenoware.in answers, database connected, first setup done. Railway (Singapore); server also serves the client; files on a Railway Volume. Hosting + Sentry are merged into `main` |
-| **Client feedback (S15)** | **Built** on branch `workspace-v2` — new workspace, whole-cabinet selection, doors open / close, false ceilings, windows + outside view, wall panels, furniture editing, 3D Warehouse import, COLLADA import fixes                                |
-| Phase 2 — AI features     | After v1                                                                                                                                                                                                                                          |
+| Milestone                 | Status                                                                                                                                                                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planning                  | Done                                                                                                                                                                                                                               |
+| M0 — Setup + learning     | Code setup done; Three.js learning continues                                                                                                                                                                                       |
+| M1 — Import               | **Done locally** — import, projects, versions, login. R2 + deployment moved to Hosting                                                                                                                                             |
+| **M2 — Editor**           | **In progress** — first version built (camera modes, select, materials, undo, autosave); developer to try it                                                                                                                       |
+| **M3 — Materials**        | **Built** — library, Materials page, library in the editor, remembered choices, 25 starter CC0 materials. Client's real materials to add later                                                                                     |
+| **M4 — Lighting**         | **Built** — environment presets, sun with shadows, ceiling lights, LED strips, exposure. **Session 15:** moods, switches + dimmers, 8 fixtures, cabinet lighting in one click, colour LEDs; brightness needs tuning by eye         |
+| **M5 — Furniture**        | **Built** — model library (Furniture page), 28 starter CC0 models, place by clicking, move / turn, duplicate, remove, saved per version                                                                                            |
+| **M6 — Photoreal images** | **Works** (developer checked) — saved views, path tracer + denoiser (WebGPU), HD / 2K / 4K, room light, auto brightness, watermark, images saved per project                                                                       |
+| **M7 — Videos**           | **Built** — camera path through saved views, preview, MP4 (H.264), intro / outro, logo; **Quick** (live view) and **Photoreal** (path traced) looks; Company settings page                                                         |
+| **M8 — Sync + launch**    | **Re-import sync built** (materials matched part by part by ID or place + size; lighting, furniture, views copied; report; manual copy). Launch part = Hosting + client testing                                                    |
+| **Hosting**               | **Live** — https://dreamstudio.xenoware.in, Railway (Singapore) builds `main`; server also serves the client; files on a Railway Volume; Sentry on (with browser source maps); starter materials + furniture added                 |
+| **Client feedback (S15)** | **Built**, merged into `main` (PR #5) and deployed — new workspace, whole-cabinet selection, doors open / close, false ceilings, windows + outside view, wall panels, furniture editing, 3D Warehouse import, COLLADA import fixes |
+| Phase 2 — AI features     | After v1                                                                                                                                                                                                                           |
 
 ## What works today
 
-### New in Session 15 (branch `workspace-v2`) — from the client's feedback list
+### New in Session 15 (merged into `main`) — from the client's feedback list
 
 - **Workspace** (our own design): top bar (back, project, **version switcher**, undo / redo, save status, **Present**, Video, Photoreal image) · **tool rail** on the left, the active tool marked in the accent colour (Select, Materials, Furniture, Ceiling, Walls, Lighting, Views, Media, Project; keys 1–7) · the tool's **drawer** beside it (click the tool again to fold it away) · **inspector** on the right for whatever is selected · **camera dock** at the bottom (Orbit, Walk, **Top**, start view, zoom − / +) with a **line of instructions** for the current situation · **Keys** window (all shortcuts, also `?`).
 - **Selecting:** click = one part · **Ctrl+click = the whole cabinet** · Shift+click = add / remove · **Ctrl+A** = everything visible. Select drawer: **Base units, Wall units, base / wall doors, base / wall bodies, Handles, Countertops, Appliances, Walls, Floor**. Inspector of a cabinet: "Only doors / body / handles" chips. Sample kitchen: 25 units found (10 base, 9 wall, 4 appliances, 2 countertops).
@@ -102,22 +102,16 @@
 
 - **Session 15 — developer:**
   1. **Restart `pnpm dev`** — new packages (`@sentry/*` from GitHub's `main`, `three-bvh-csg`). Local `main` was fast-forwarded to GitHub (Session 14 work) before this session.
-  2. Try the new workspace on branch `workspace-v2` in Chrome / Edge with the client's real kitchen: Ctrl+click a cabinet, Select groups, doors (hinge sides right?), ceiling templates in Walk mode, a window and a wall panel, the view outside, Add model → 3D Warehouse (a real download), Present mode.
+  2. Try the new workspace (on `main`, also live) in Chrome / Edge with the client's real kitchen: Ctrl+click a cabinet, Select groups, doors (hinge sides right?), ceiling templates in Walk mode, a window and a wall panel, the view outside, Add model → 3D Warehouse (a real download), Present mode.
   3. **Photoreal image + video** with a window, a false ceiling and the view outside (not testable in headless Chrome — no WebGPU): does the outside view light the room, is the glass right, does the cove light glow?
   4. **Lighting:** Lighting tool → **Light this room for me**, then each mood, the switches / dimmers, a pendant over the island, a wall light, a colour LED; Present → **Lights**. Then a **Night photoreal image**: are the downlights, pendants and LED strips about as bright as in the live view? If not, tune `LUMEN_SCALE` (`apps/client/src/features/editor/lighting.ts`).
   5. **#18:** ask the client for **the COLLADA export folder that "did not read correctly"** (copy it into `samples/`). The sample kitchen reads correctly; the "raw" look comes from importing the `.dae` without its images folder — now warned before and after upload.
-  6. Open the pull request (`workspace-v2` → `main`) on GitHub as `cholan08`; merge it when happy.
-- **Hosting — checked 2026-12-05:** the site answers on https://dreamstudio.xenoware.in (and the Railway address), the database is connected and first setup is done; `railway-hosting` and Sentry (PRs #1–#4) are merged into `main`. Left: make Railway deploy from `main`; `SENTRY_AUTH_TOKEN` if not added yet; materials / furniture on the live site. The Session 14 steps below are kept for reference.
-- **Hosting (Session 14) — developer:**
-  1. Neon: create a branch `staging` (schema only if offered); copy its **pooled** connection string.
-  2. Railway → project `dreamstudio` → service → Variables: add `DATABASE_URL` (staging) and `BETTER_AUTH_SECRET` (new random, 32+ characters). Railway redeploys; migrations run before start.
-  3. Cloudflare DNS for `xenoware.in` (DNS only / grey cloud): CNAME `dreamstudio` → `lplebn51.up.railway.app`; TXT `_railway-verify.dreamstudio` → the value shown in Railway (service → Settings → Networking). Delete the old `euc` CNAME.
-  4. Open https://dreamstudio.xenoware.in (or the Railway address) → setup page (company + first admin).
-  5. Starter materials / furniture: run the seed scripts once on Railway (`railway ssh`, then in `apps/server`: `node scripts/seed-ambientcg.mjs`, `node scripts/seed-polyhaven.mjs`) — or add the client's own.
-  6. When happy: merge `railway-hosting` into `main` and switch the Railway branch to `main`.
-  - **Sentry (Session 14):** code on branch `feat/sentry` (PR). Developer: create a Sentry **organization token** (Sentry → Settings → Auth Tokens) and add it in Railway as `SENTRY_AUTH_TOKEN` (source maps); merge the PR; deploy. `SENTRY_DSN` / `VITE_SENTRY_DSN` are already set in Railway. Verified locally: server and browser test errors arrived in Sentry with readable stack traces.
-  - Note: some networks (e.g. the developer's current one) block outgoing port 5432, so the **local** server cannot reach Neon (sign-in / setup give 500, `/api/health` works). Use another network, or the Railway address.
-  - Later: gzip responses (JS bundle ≈ 3 MB, ≈ 0.9 MB gzipped), R2 or a Railway Bucket for files, Cloudflare Pages + custom domain.
+  6. ~~Open the pull request~~ — done: PR #5 merged into `main` on 2026-12-07; Railway deployed it (deploy succeeded 21:22, site answers).
+- **AI features (reported 2026-12-08, other computer):** Step 0 (AI switch, monthly limit, usage log) and Step A (Match with AI) are said to be built on branch `feat/ai-foundation` on the developer's other computer — **not pushed yet**, not on this computer or GitHub. Push it from there, then fetch it here; update PRODUCT / TECH-STACK and the "No AI in v1" rule in CLAUDE.md to match the client's agreement (Anthropic + fal.ai).
+- **Hosting — done (Sessions 14–15):** PRs #1–#5 merged into `main`; Railway builds `main`; secrets, DNS, setup page and Sentry (incl. browser source maps) are done.
+  - **Starter libraries seeded on Railway:** 25 materials (ambientCG) + 28 furniture models (Poly Haven), about 110 MB on the volume (4.6 GB). Seeds ran with `railway ssh` (CLI 5.x: needs the registered SSH key `dreamstudio-dev-laptop` and **outgoing port 22** — worked over the mobile hotspot). The client's own materials / models come later.
+  - Note: some networks block outgoing ports **5432 and 22**: the **local** server cannot reach Neon (sign-in / setup give 500, `/api/health` works) and `railway ssh` times out. Use another network, or the Railway address.
+  - Next code work (suggested): gzip responses (JS bundle ≈ 3 MB, ≈ 0.9 MB gzipped); "change my password" for users. Later: R2 or a Railway Bucket for files, Cloudflare Pages.
 
 0. **Developer:** restart `pnpm dev` (new packages), then try M2–M6 in **Chrome or Edge**. Report what looks or feels wrong — especially **light brightness** (`LUMEN_SCALE` in `apps/client/src/features/editor/lighting.ts`), furniture placing, and **photoreal images**: does the first image finish, how long does HD / Standard take, does it look like the live view (brightness, colours, textures)?
    - **Try M7:** fill in the Company page (any logo for now), save 2–3 views, then toolbar **Video** → Preview → Make video (HD). Check: smooth movement, intro / outro, file plays in Windows and on a phone.
@@ -200,7 +194,7 @@
 - LED bars are visible in the live view and hidden in photoreal images; downlight trims, tracks, pendants, wall lights and lamps are real fixtures and show in images too.
 - Imports uploaded before the database (in `apps/server/.data/imports/`) are not in any project — safe to delete.
 - Node 24.13 → `@nestjs/schematics` engine warning. Fix: update Node.
-- Git: GitHub repository `cholan08/dreamstudio` (origin). Session 15 work is committed and pushed on branch `workspace-v2` (**not merged into `main` yet**).
+- Git: GitHub repository `cholan08/dreamstudio` (origin). Changes go in through pull requests into `main`; Session 15 merged as PR #5.
 
 ## Accounts
 
@@ -210,4 +204,5 @@
 | Neon                   | Developer has it, connected (dev branch + MCP) | Database                              |
 | Cloudflare (R2, Pages) | Developer has it                               | File storage + client (Hosting phase) |
 | GitHub                 | Developer has it (`cholan08/dreamstudio`)      | Code backup, pull requests            |
+| Sentry                 | Developer has it (org `xenoware`)              | Error monitoring                      |
 | Anthropic, fal.ai      | Not needed yet                                 | Phase 2 (AI)                          |
