@@ -15,20 +15,67 @@ datasource db {
 /// A company using the app (today: the client's design company). Every record belongs to one,
 /// so the app could serve more companies later. Branding settings come in M7.
 model Company {
-  id         String           @id @default(uuid())
-  name       String
+  id                String           @id @default(uuid())
+  name              String
   /// Branding (data, not code): logo in storage, colour, and video intro / outro lines.
-  logoKey    String?
-  brandColor String           @default("#1f2937")
-  introText  String           @default("")
-  outroText  String           @default("")
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
-  projects   Project[]
-  users      User[]
-  materials  Material[]
-  aliases    MaterialAlias[]
-  furniture  FurnitureModel[]
+  logoKey           String?
+  brandColor        String           @default("#1f2937")
+  introText         String           @default("")
+  outroText         String           @default("")
+  /// AI features (Phase 2): company switch and monthly spending limit in US dollars.
+  aiEnabled         Boolean          @default(true)
+  aiMonthlyLimitUsd Decimal          @default(20) @db.Decimal(10, 2)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  projects          Project[]
+  users             User[]
+  materials         Material[]
+  aliases           MaterialAlias[]
+  furniture         FurnitureModel[]
+  aiUsage           AiUsage[]
+}
+
+enum AiFeature {
+  MATERIAL_MATCH
+  ASSISTANT
+  UPSCALE
+  MATERIAL_FROM_PHOTO
+  MODEL_FROM_PHOTO
+}
+
+enum AiCallStatus {
+  OK
+  REFUSED
+  ERROR
+}
+
+/// One call to an AI service and what it cost. Never stores prompts, replies or file names.
+model AiUsage {
+  id               String       @id @default(uuid())
+  companyId        String
+  company          Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// Who started it (kept as null when the user is removed).
+  userId           String?
+  user             User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  feature          AiFeature
+  /// "anthropic" or "fal".
+  provider         String
+  /// The model that answered (e.g. claude-opus-5-5, or the fal endpoint).
+  model            String
+  inputTokens      Int          @default(0)
+  outputTokens     Int          @default(0)
+  cacheReadTokens  Int          @default(0)
+  cacheWriteTokens Int          @default(0)
+  /// fal.ai: units it charges for (megapixels, generations…).
+  units            Float        @default(0)
+  costUsd          Decimal      @db.Decimal(12, 6)
+  status           AiCallStatus
+  durationMs       Int
+  /// What it was for (import, render or job id).
+  refId            String?
+  createdAt        DateTime     @default(now())
+
+  @@index([companyId, createdAt])
 }
 
 enum ModelCategory {
@@ -154,6 +201,7 @@ model User {
   company       Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   sessions      Session[]
   accounts      Account[]
+  aiUsage       AiUsage[]
 
   @@index([companyId])
   @@map("user")
@@ -237,22 +285,24 @@ enum ImportStatus {
 /// One uploaded Cabinet Vision export, converted to a GLB. Re-importing a changed design
 /// creates the next version. Files live in storage under imports/<id>/.
 model Import {
-  id              String       @id @default(uuid())
-  projectId       String
-  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  version         Int
-  fileName        String
-  status          ImportStatus @default(PROCESSING)
+  id                  String       @id @default(uuid())
+  projectId           String
+  project             Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version             Int
+  fileName            String
+  status              ImportStatus @default(PROCESSING)
   /// Message shown to the user when the import failed.
-  error           String?
-  importerVersion String?
+  error               String?
+  importerVersion     String?
   /// The import report (ImportReport in packages/shared).
-  report          Json?
+  report              Json?
   /// What was carried over from an earlier version (ImportSync in packages/shared).
-  sync            Json?
-  createdAt       DateTime     @default(now())
-  scene           Scene?
-  renders         Render[]
+  sync                Json?
+  /// Latest AI material suggestions (StoredMaterialSuggestions in apps/server/src/ai-materials).
+  materialSuggestions Json?
+  createdAt           DateTime     @default(now())
+  scene               Scene?
+  renders             Render[]
 
   @@unique([projectId, version])
   @@index([projectId])

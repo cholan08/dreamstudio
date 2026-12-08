@@ -11,3 +11,4 @@ export * from './furniture.js';
 export * from './renders.js';
 export * from './company.js';
 export * from './decor-codes.js';
+export * from './ai.js';

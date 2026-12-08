@@ -353,3 +353,68 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - Use the CLI's local server (`railway mcp local`), not the hosted one at mcp.railway.com: it has service settings, scaling and logs.
 - Variable values are never read through Claude (they hold secrets).
+
+**Deploy (same day)**
+
+- PR #5 (Session 15 + Railway MCP) merged into `main` and deployed to Railway (`b17c252`); the live site serves the new workspace.
+- Found why merges did not deploy: the Railway GitHub App is not installed on the repo (auto-deploy status `NO_INSTALLATION`). Service source set to `cholan08/dreamstudio` @ `main`; auto-deploy waits for the developer to install the app.
+
+## 2026-12-08 — Phase 2 AI plan
+
+**Created**
+
+- `docs/AI-PLAN.md`: what is still open in v1, and the Phase 2 AI plan (not built yet).
+
+**Decisions**
+
+- Build all four AI features, one step at a time: foundation → material matching → design assistant → 4K upscaling → creators for admins (photo → material, photo → 3D model).
+- The client has agreed that their design data may be sent to the AI services (Anthropic, fal.ai). A company "AI features" switch stays (on by default).
+- Monthly spending limit per company; every AI call recorded with its cost (no prompts or file names stored).
+- Design assistant = a panel in the tool rail; one structured-output call per message, applied as one undo step.
+- AI only suggests: nothing changes a design without the designer's click (assistant: one Undo).
+- Upscaling uses a non-generative upscaler only.
+
+## 2026-12-08 — Phase 2 AI, Step 0: foundation
+
+**Created** (branch `feat/ai-foundation`)
+
+- Database (migration `ai_foundation`, applied on the Neon dev branch): `Company.aiEnabled` (default on), `Company.aiMonthlyLimitUsd` (default $20), table `AiUsage` (feature, provider, model, tokens, cost, status, duration — no prompts, replies or file names).
+- Server module `apps/server/src/ai/`: `AiBudgetService` (switch, monthly limit, usage records and summary), `AnthropicService.structured()` (one Claude call with structured output, refusal fallbacks, cost per attempt, clear errors), pure `pricing.ts`, `budget.ts`, `claude-response.ts`; routes `GET /api/ai/status`, `PUT /api/ai/settings` (admins), `GET /api/ai/usage?month=` (admins).
+- `packages/shared/src/ai.ts` (schemas, feature labels). Client: `api/ai.ts`, `features/ai/availability.ts` (when AI buttons show / are disabled), **AI features** card on the Company page.
+- `@anthropic-ai/sdk` 1.17.0 in the server; Vitest added to the server (`apps/server/test/`). `.env.example`: `ANTHROPIC_API_KEY`, `FAL_KEY`.
+- Tests: 219 (16 server, 174 client, 29 importer). Checked with a temporary test company on a built server (deleted): status / settings / usage routes, admin-only rules, limit 0 → paused, switch off, the Claude path (off → 403, limit → 429, no key → 503, rejected key → 503 + failed use recorded at $0), Company page as admin and designer in headless Chrome.
+
+**Decisions**
+
+- The fal.ai client is added in Step C (first use), not now.
+- Monthly period = calendar month in India time; the limit is soft.
+- Claude answers are read with `create` + our own zod check (not `parse`), so usage is recorded even for refused or broken answers.
+- AI calls only through the server `ai` module; CLAUDE.md rules updated (client agreed to AI use of their live data; `samples/` still never leaves the computer).
+
+## 2026-12-08 — Phase 2 AI, Step A: material matching
+
+**Created** (branch `feat/ai-foundation`)
+
+- `packages/importer`: `readDesignMaterials(glb)` — the design's materials (name, colour, texture picture) from a stored GLB.
+- Server `apps/server/src/ai-materials/`: `GET` / `POST /api/imports/:importId/ai/material-suggestions`; pure `material-match.ts` (library text with refs, one entry per material name, skip remembered / decor-code matches, batches of ≤ 40, picture limits, answer schema and mapping, library hash). Migration `ai_material_suggestions` (`Import.materialSuggestions`), applied on the dev branch.
+- Client: Materials tool → "From this design" → **Match with AI** → `AiMaterialMatchDialog` (suggestion per material with confidence and reason; Accept / pick another / Skip; Accept all "Same decor"; out-of-date note). `features/ai/materialMatch.ts` (rows, tested); `api/ai.ts` hooks.
+- Tests: 233 (25 server, 178 client, 30 importer). Checked with a temporary test company and a synthetic DXF design uploaded through the real import (deleted afterwards): routes (none yet, no key → 503, bad id, other company's id), the full flow with a stand-in for Claude (1 call, decor-code material skipped, 3 sent, answer stored), out-of-date after a library change, and the dialog in headless Chrome (rows, Accept → Remembered, the 3D view shows the material). Not yet run with the real Claude (no API key).
+
+**Decisions**
+
+- One suggestion per material **name** (remembered choices are per name); materials that already match are skipped unless "Also check materials that already have a match".
+- Accepting uses the existing remembered-choice route; AI never changes a design by itself.
+
+**Found (not fixed, existed before)**
+
+- Every project load logs "removeChild … not a child of this node": the drei `<Html>` loading overlay inside the Canvas's Suspense fallback is unmounted mid-render. Harmless; would reach Sentry.
+
+## 2026-12-08 — Grok test mode (local only)
+
+**Created**
+
+- `apps/server/src/ai/grok-test.ts`: with `AI_TEST_PROVIDER=grok` + `XAI_API_KEY`, the Claude features call xAI's Responses API (`grok-4.7`; `instructions`, `input_text` / `input_image`, `text.format` json_schema, `reasoning.effort`, `store: false`); cost from xAI's `cost_in_nano_usd`, else $2 / $0.50 / $6 per million tokens; usage recorded with provider `xai`. AI status gets `testMode`; the Company page and the Match window show "Test mode". Tests: 7 more server tests (32 server in total).
+
+**Decisions**
+
+- Everything stays set up for Claude; Grok is only for local testing until the developer has a Claude key. Off on Railway / in production, and only with test designs (the client agreed to Anthropic and fal.ai, not xAI).
