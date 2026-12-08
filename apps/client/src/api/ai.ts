@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import {
+  aiJobSchema,
   aiStatusSchema,
+  isOpenAiJob,
+  type AiFeature,
   assistantResponseSchema,
   type AssistantRequest,
   aiUsageSummarySchema,
@@ -97,6 +101,35 @@ export function useRunMaterialMatch(importId: string | null) {
         })
       ).result,
     onSuccess: (result) => queryClient.setQueryData(suggestionsKey(importId ?? ''), result),
+    onSettled: () => refreshAiUse(queryClient),
+  });
+}
+
+const aiJobsKey = (feature: AiFeature) => ['ai', 'jobs', feature] as const;
+
+/**
+ * Recent AI jobs of the company (e.g. 4K upscaling). Polls every 3 s while one is running — the
+ * server checks fal and saves the result during these requests.
+ */
+export function useAiJobs(feature: AiFeature, enabled = true) {
+  return useQuery({
+    queryKey: aiJobsKey(feature),
+    queryFn: () =>
+      requestJson(`/ai/jobs?feature=${encodeURIComponent(feature)}`, z.array(aiJobSchema)),
+    enabled,
+    refetchInterval: (query) => (query.state.data?.some(isOpenAiJob) ? 3000 : false),
+  });
+}
+
+/** Starts a 4K copy of a saved image (costs a few cents). */
+export function useStartUpscale() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (renderId: string) =>
+      requestJson(`/renders/${encodeURIComponent(renderId)}/upscale`, aiJobSchema, {
+        method: 'POST',
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiJobsKey('UPSCALE') }),
     onSettled: () => refreshAiUse(queryClient),
   });
 }

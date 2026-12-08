@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { renderSchema, type RenderSettings, type VideoSettings } from '@dreamstudio/shared';
 import { apiUrl, requestJson } from './http';
 
-const rendersKey = (projectId: string) => ['projects', projectId, 'renders'] as const;
+export const rendersKey = (projectId: string) => ['projects', projectId, 'renders'] as const;
 
 export const renderFileUrl = (id: string, download = false): string =>
   apiUrl(`/renders/${encodeURIComponent(id)}/file${download ? '?download=1' : ''}`);

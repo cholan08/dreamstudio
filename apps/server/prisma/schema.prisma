@@ -33,6 +33,7 @@ model Company {
   aliases           MaterialAlias[]
   furniture         FurnitureModel[]
   aiUsage           AiUsage[]
+  aiJobs            AiJob[]
 }
 
 enum AiFeature {
@@ -47,6 +48,42 @@ enum AiCallStatus {
   OK
   REFUSED
   ERROR
+}
+
+enum AiJobStatus {
+  QUEUED
+  RUNNING
+  /// The result is being saved (only one request may do this).
+  SAVING
+  DONE
+  FAILED
+}
+
+/// A longer AI task at fal.ai (4K upscaling, later material / 3D model from a photo). The browser
+/// polls it; the server checks fal's queue and saves the result once. No file names or prompts.
+model AiJob {
+  id           String      @id @default(uuid())
+  companyId    String
+  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// Who started it (kept as null when the user is removed).
+  userId       String?
+  feature      AiFeature
+  status       AiJobStatus @default(QUEUED)
+  /// fal endpoint and its request id.
+  endpoint     String
+  falRequestId String
+  /// What it works on, e.g. { renderId, width, height } (ids and sizes only).
+  input        Json
+  /// What it made, e.g. { renderId } of the new image.
+  result       Json?
+  /// Short message for the designer (never client data).
+  error        String?
+  /// Last time the server asked fal about it (checks at most every few seconds).
+  checkedAt    DateTime?
+  createdAt    DateTime    @default(now())
+  finishedAt   DateTime?
+
+  @@index([companyId, createdAt])
 }
 
 /// One call to an AI service and what it cost. Never stores prompts, replies or file names.

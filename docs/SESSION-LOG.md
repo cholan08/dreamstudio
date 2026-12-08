@@ -482,3 +482,20 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - The schema sent to Claude has no number / length limits; the server checks and clamps instead.
 - Windows and wall panels are not done by the assistant (they need a wall click); it points to the Walls tool.
 - Furniture from the assistant goes on the free floor spot nearest the middle of the room; the designer moves it.
+
+## 2026-12-09 — Phase 2 AI, Step C: 4K upscaling
+
+**Created** (branch `feat/ai-upscale`)
+
+- Database: table `AiJob` (+ enum `AiJobStatus`), migration `ai_jobs` applied on the Neon dev branch.
+- Server: `ai/fal.service.ts` (`@fal-ai/client` 1.11.0; upload with 1-hour lifetime, queue submit / status / result, clear errors); module `ai-jobs/` — `POST /api/renders/:id/upscale`, `GET /api/ai/jobs?feature=`; pure rules in `jobs.ts`; `RendersService.readImage` / `storeDerived`.
+- Shared: `upscaleTarget`, `upscaleCostUsd`, `UPSCALE_ENDPOINT`, `aiJobSchema`; `renderSettings.upscaledFrom`.
+- Client: **4K** button on image tiles (Media panel), confirm with size and price, "Upscaling to 4K…" overlay, error line, "4K · AI" badge; `useAiJobs` (polls while a job runs), `useStartUpscale`.
+- Tests: 266 (49 server, 187 client, 30 importer). Routes checked on a built server (port 3100). Not yet run with a real fal key.
+
+**Decisions**
+
+- Upscaler: fal `topaz/upscale/image/precision`, model CGI, face enhancement off ($0.08 per 4K image).
+- Images and results live on fal's storage for 1 hour only.
+- No webhooks: the server checks fal while the browser polls; the result is saved once.
+- The watermark is upscaled with the image (no clean copy is kept).

@@ -64,6 +64,8 @@ export const renderSettingsSchema = z.object({
   viewName: z.string().max(60).nullable(),
   /** How long the render took. */
   seconds: z.number().min(0).max(1_000_000),
+  /** Set on a 4K copy made by AI upscaling: the image it was made from. */
+  upscaledFrom: z.string().optional(),
 });
 export type RenderSettings = z.infer<typeof renderSettingsSchema>;
 

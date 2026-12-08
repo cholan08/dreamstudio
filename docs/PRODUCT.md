@@ -44,7 +44,7 @@ A **web-based 3D presentation app** for an interior / cabinet design company. To
 
 ## 5. Phase 2 (after v1)
 
-- **AI features** (plan approved 2026-12-08: [AI-PLAN.md](AI-PLAN.md)): AI material matching, AI design assistant ("make the cabinets dark walnut"), 4K AI upscaling, AI material creator, AI 3D model creator — in that order. The client agreed that their design data may be sent to the AI services; admins can switch AI off and set a monthly spending limit (Company page). **Built:** foundation (switch, limit, usage), **AI material matching** (Materials tool → Match with AI) and the **design assistant** (Assistant tool: type a request, one Undo takes it back). Details in [TECH-STACK.md §9](TECH-STACK.md#9-ai--phase-2).
+- **AI features** (plan approved 2026-12-08: [AI-PLAN.md](AI-PLAN.md)): AI material matching, AI design assistant ("make the cabinets dark walnut"), 4K AI upscaling, AI material creator, AI 3D model creator — in that order. The client agreed that their design data may be sent to the AI services; admins can switch AI off and set a monthly spending limit (Company page). **Built:** foundation (switch, limit, usage), **AI material matching** (Materials tool → Match with AI) the **design assistant** (Assistant tool: type a request, one Undo takes it back) and **4K upscaling** (Media → 4K on an image). Details in [TECH-STACK.md §9](TECH-STACK.md#9-ai--phase-2).
 - Customer share links (customer views the 3D design on their own device).
 - VR walkthroughs.
 - Possibly selling the app to other design companies (not decided).
