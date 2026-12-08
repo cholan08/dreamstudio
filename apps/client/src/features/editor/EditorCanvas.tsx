@@ -16,7 +16,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CategoryVisibility } from '../viewer/categories';
 import { setCameraReader, setSceneReader, setZoomer } from './cameraBridge';
-import { ceilingToChange, freeArea, isBoardCeiling, makeCeiling, withTemplate } from './ceilings';
+import { ceilingForRoom } from './ceilings';
 import { Doors } from './Doors';
 import { setDropHandler, type DragPayload } from './dragPayload';
 import { useEditorStore, type Placing } from './editorStore';
@@ -344,30 +344,24 @@ function placeAt(
     }
     const center = point ?? index.bounds.getCenter(new Vector3());
     const spot: [number, number] = [center.x, center.z];
-    // On a ceiling that is already there: it changes to this template (never two on top of
-    // each other — their surfaces would flicker).
-    const existing = ceilingToChange(store.ceilings, spot, placing.template);
-    if (existing) {
-      store.updateCeiling(existing.id, withTemplate(existing, placing.template));
-      store.selectItem({ kind: 'ceiling', id: existing.id });
-      return;
-    }
-    // Between the walls, not over them; a board ceiling fills the part no other one covers.
+    // Between the walls, not over them.
     const inside = roomInterior(
       [...index.parts.values()].map((entry) => entry.info),
       roomMin,
       roomMax,
     );
-    const room = {
-      minX: inside.min[0],
-      minZ: inside.min[2],
-      maxX: inside.max[0],
-      maxZ: inside.max[2],
-    };
-    const area = isBoardCeiling(placing.template) ? freeArea(spot, room, store.ceilings) : room;
-    store.addCeiling(
-      makeCeiling(placing.template, spot, [area.minX, 0, area.minZ], [area.maxX, 0, area.maxZ]),
+    const result = ceilingForRoom(
+      placing.template,
+      spot,
+      { minX: inside.min[0], minZ: inside.min[2], maxX: inside.max[0], maxZ: inside.max[2] },
+      store.ceilings,
     );
+    if ('change' in result) {
+      store.updateCeiling(result.change.id, result.change);
+      store.selectItem({ kind: 'ceiling', id: result.change.id });
+    } else {
+      store.addCeiling(result.add);
+    }
     return;
   }
 

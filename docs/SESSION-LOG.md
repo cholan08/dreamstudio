@@ -466,3 +466,19 @@ Current state and next steps: [STATUS.md](STATUS.md).
 **Decisions**
 
 - Merges still do not deploy by themselves (Railway GitHub App not installed); deploy by hand after each merge.
+
+## 2026-12-09 — Phase 2 AI, Step B: design assistant
+
+**Created** (branch `feat/ai-assistant`)
+
+- Shared: assistant schemas in `packages/shared/src/ai.ts` (targets = Select-tool group ids, 10 actions, flat command, room summary, request / response).
+- Server `apps/server/src/ai-assistant/`: `POST /api/ai/assistant` — one structured Claude call per message (instructions + material library `M#` + furniture library `F#`, cached; room summary, last 6 turns, message); `toCommands` turns refs into IDs and drops unusable commands.
+- Client: **Assistant** tool (key 8, hidden while AI is off) with chat, example requests, done / skipped list per answer and an Undo button; `sceneSummary.ts`, `assistantRunner.ts`, `assistantChat.ts`; store action `applyBatch` (many actions = one undo step); `ceilingForRoom` moved out of `EditorCanvas.tsx`; new `freeFloorSpot`.
+- Tests: 258 (41 server, 187 client, 30 importer). Route checked on a built server (port 3100): registered, needs login. Not yet run with the real Claude (no API key).
+
+**Decisions**
+
+- One structured call, commands run in the browser (no server tool loop).
+- The schema sent to Claude has no number / length limits; the server checks and clamps instead.
+- Windows and wall panels are not done by the assistant (they need a wall click); it points to the Walls tool.
+- Furniture from the assistant goes on the free floor spot nearest the middle of the room; the designer moves it.

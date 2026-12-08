@@ -49,6 +49,7 @@ export type ToolId =
   | 'ceiling'
   | 'windows'
   | 'lighting'
+  | 'assistant'
   | 'views'
   | 'media'
   | 'project';
@@ -354,6 +355,11 @@ interface EditorState extends SceneWork {
   requestView: (view: CameraView) => void;
   consumeCameraRequest: (token: number) => void;
   setRendering: (rendering: boolean) => void;
+  /**
+   * Runs several actions as one undo step (the design assistant). Returns true when the work
+   * changed. If `run` throws, the work goes back to how it was and the error is passed on.
+   */
+  applyBatch: (run: () => void) => boolean;
   undo: () => void;
   redo: () => void;
   select: (keys: string[]) => void;
@@ -379,9 +385,17 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     selectedItem: itemExists(work, get().selectedItem) ? get().selectedItem : null,
   });
 
+  /** The work before the running `applyBatch` (its changes become one undo step). */
+  let batchStart: SceneWork | null = null;
+
   /** Applies a change as a new undo step (or merges it into the previous one). */
   const commit = (next: Partial<SceneWork>, coalesceKey?: string) => {
     const state = get();
+    if (batchStart) {
+      // Inside a batch: the one undo step is added when the batch ends.
+      set({ ...next, future: [], lastChange: null, revision: state.revision + 1 });
+      return;
+    }
     const now = Date.now();
     const merge =
       coalesceKey !== undefined &&
@@ -799,6 +813,31 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       set(
         rendering ? { rendering, placing: null, selected: [], selectedItem: null } : { rendering },
       ),
+
+    applyBatch: (run) => {
+      if (batchStart) {
+        // Already inside a batch: part of that one.
+        run();
+        return true;
+      }
+      const before = workOf(get());
+      batchStart = before;
+      try {
+        run();
+      } catch (error) {
+        batchStart = null;
+        set({ ...before, revision: get().revision + 1, ...keepSelection(before) });
+        throw error;
+      }
+      batchStart = null;
+      if (JSON.stringify(workOf(get())) === JSON.stringify(before)) return false;
+      set((state) => ({
+        past: [...state.past, before].slice(-HISTORY_LIMIT),
+        future: [],
+        lastChange: null,
+      }));
+      return true;
+    },
 
     undo: () => {
       const state = get();

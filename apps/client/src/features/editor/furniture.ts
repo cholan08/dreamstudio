@@ -58,3 +58,102 @@ export function duplicatePosition(object: PlacedObject, widthM: number): Vec3 {
 }
 
 export const newObjectId = (): string => crypto.randomUUID();
+
+/** What `freeFloorSpot` needs of the room (plain `ModelInfo` fields). */
+export interface FloorRoom {
+  parts: Record<
+    string,
+    {
+      category: string;
+      hiddenByDefault: boolean;
+      boundsMin: Vec3;
+      boundsMax: Vec3;
+      unitId?: string | null;
+    }
+  >;
+  roomMin: Vec3;
+  roomMax: Vec3;
+  interiorMin?: Vec3;
+  interiorMax?: Vec3;
+  floorY: number;
+}
+
+interface Rect {
+  minX: number;
+  minZ: number;
+  maxX: number;
+  maxZ: number;
+}
+
+/** Keep this much space around a placed piece. */
+const CLEARANCE_M = 0.1;
+/** Parts starting this far above the floor (wall units, shelves) do not block the floor. */
+const STANDING_M = 1.0;
+const GRID_M = 0.1;
+
+/**
+ * A free place on the floor for a new piece (footprint `sizeM` = width × depth, metres): inside
+ * the walls, away from cabinets, appliances and other furniture, as near the middle of the room
+ * as possible. Null when nothing fits. Used by the design assistant ("add a plant").
+ */
+export function freeFloorSpot(
+  room: FloorRoom,
+  placed: { position: Vec3; sizeM: [number, number] }[],
+  sizeM: [number, number],
+): Vec3 | null {
+  const min = room.interiorMin ?? room.roomMin;
+  const max = room.interiorMax ?? room.roomMax;
+
+  // Cabinets as whole boxes (one per unit), other standing parts one by one.
+  const boxes = new Map<string, Rect>();
+  for (const [key, part] of Object.entries(room.parts)) {
+    if (part.hiddenByDefault || ['WALL', 'FLOOR', 'CEIL'].includes(part.category)) continue;
+    if (part.boundsMin[1] > room.floorY + STANDING_M) continue;
+    const id = part.unitId ?? key;
+    const box = boxes.get(id);
+    boxes.set(id, {
+      minX: Math.min(box?.minX ?? Infinity, part.boundsMin[0]),
+      minZ: Math.min(box?.minZ ?? Infinity, part.boundsMin[2]),
+      maxX: Math.max(box?.maxX ?? -Infinity, part.boundsMax[0]),
+      maxZ: Math.max(box?.maxZ ?? -Infinity, part.boundsMax[2]),
+    });
+  }
+  const obstacles = [...boxes.values()];
+  for (const object of placed) {
+    // Turned pieces: their widest side in every direction.
+    const half = Math.max(object.sizeM[0], object.sizeM[1]) / 2;
+    const [x, , z] = object.position;
+    obstacles.push({ minX: x - half, minZ: z - half, maxX: x + half, maxZ: z + half });
+  }
+
+  const halfW = sizeM[0] / 2 + CLEARANCE_M;
+  const halfD = sizeM[1] / 2 + CLEARANCE_M;
+  const fromX = min[0] + halfW;
+  const toX = max[0] - halfW;
+  const fromZ = min[2] + halfD;
+  const toZ = max[2] - halfD;
+  if (fromX > toX || fromZ > toZ) return null;
+  const middleX = (min[0] + max[0]) / 2;
+  const middleZ = (min[2] + max[2]) / 2;
+
+  let best: Vec3 | null = null;
+  let bestDistance = Infinity;
+  for (let x = fromX; x <= toX + 1e-9; x += GRID_M) {
+    for (let z = fromZ; z <= toZ + 1e-9; z += GRID_M) {
+      const distance = (x - middleX) ** 2 + (z - middleZ) ** 2;
+      if (distance >= bestDistance) continue;
+      const free = obstacles.every(
+        (box) =>
+          x + halfW <= box.minX ||
+          x - halfW >= box.maxX ||
+          z + halfD <= box.minZ ||
+          z - halfD >= box.maxZ,
+      );
+      if (free) {
+        best = [x, room.floorY, z];
+        bestDistance = distance;
+      }
+    }
+  }
+  return best;
+}

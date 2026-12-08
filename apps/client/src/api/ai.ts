@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   aiStatusSchema,
+  assistantResponseSchema,
+  type AssistantRequest,
   aiUsageSummarySchema,
   materialSuggestionsResponseSchema,
   type AiSettingsInput,
@@ -52,6 +54,20 @@ export function useSaveAiSettings() {
 function refreshAiUse(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: aiStatusKey });
   void queryClient.invalidateQueries({ queryKey: aiUsageKey });
+}
+
+/** Asks the design assistant (costs a few cents); returns its reply and commands. */
+export function useAskAssistant() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AssistantRequest) =>
+      requestJson('/ai/assistant', assistantResponseSchema, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      }),
+    onSettled: () => refreshAiUse(queryClient),
+  });
 }
 
 const suggestionsKey = (importId: string) => ['ai', 'material-suggestions', importId] as const;

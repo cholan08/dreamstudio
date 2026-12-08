@@ -15,6 +15,7 @@ import { isPartVisible } from '../editor/selectionGroups';
 import { useEditorShortcuts } from '../editor/useEditorShortcuts';
 import { useSceneAutosave } from '../editor/useSceneAutosave';
 import { CameraDock } from '../editor/workspace/CameraDock';
+import { AssistantDrawer } from '../editor/workspace/AssistantDrawer';
 import { CeilingDrawer } from '../editor/workspace/CeilingDrawer';
 import { EditorTopBar } from '../editor/workspace/EditorTopBar';
 import { FurnitureDrawer } from '../editor/workspace/FurnitureDrawer';
@@ -207,6 +208,7 @@ export function ProjectPage() {
     ceiling: <CeilingDrawer />,
     windows: <WindowsDrawer />,
     lighting: <LightingDrawer />,
+    assistant: <AssistantDrawer visibility={visibility} />,
     views: <ViewsDrawer onGoToView={goToView} />,
     media: <RendersPanel projectId={project.id} showEmpty />,
     project: (
