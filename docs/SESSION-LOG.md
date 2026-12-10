@@ -578,3 +578,4 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - Better Auth's `/api/auth/admin/*` web endpoints closed for good (they span all companies).
 - Rate limits count per signed-in user, otherwise per address.
 - Library notices (cross-spawn, effect, minimatch) not reachable by users; fixed versions too new — recheck after 2026-12-14.
+- Deployed 2026-12-11 (`b3961f0`). Live check: security headers incl. HSTS, `/api/auth/admin/*` 404, cross-site change 403, sign-in limit 429 on the 4th try, no hosting-settings warnings at start, new screens in the live code.
