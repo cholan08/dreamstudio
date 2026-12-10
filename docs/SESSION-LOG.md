@@ -537,3 +537,16 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - Two buckets: `dreamstudio-dev` (local) and `dreamstudio-prod` (Railway), location Asia-Pacific, one token per bucket.
 - The browser still reads files through the API (login checked); direct uploads to R2 come later.
 - Deployed 2026-12-10 (commits `f28cb14`, `310c36e`, `b2634be`; includes Step C 4K upscaling). Live site still uses the volume (`Files: disk (/data)`); no pending migrations.
+
+## 2026-12-11 — Live site switched to R2
+
+**Created**
+
+- Railway variables (set by the developer): `R2_*` for bucket `dreamstudio-prod`, `ANTHROPIC_API_KEY`, `FAL_KEY`, then `STORAGE_DRIVER=r2`.
+- 153 files (265.8 MB) copied from the volume to R2 with `copy-to-r2.mjs`; a second run after the switch found all 153 already there.
+- New SSH key `dreamstudio-laptop-2` (`~/.ssh/id_ed25519`) registered with Railway — the old key's private half was no longer on the laptop.
+
+**Decisions**
+
+- Switch order: variables with `STORAGE_DRIVER=disk` → deploy → copy → `STORAGE_DRIVER=r2` → deploy → copy again. No file was ever missing on the live site.
+- The Railway Volume stays mounted as a backup for a few days, then it can be removed.

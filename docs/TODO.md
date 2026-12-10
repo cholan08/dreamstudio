@@ -74,7 +74,8 @@
 
 - [x] **Code:** file storage → **Cloudflare R2** behind `STORAGE_DRIVER=r2` + copy script + video byte ranges (2026-12-10)
 - [x] **You:** R2 buckets + tokens; dev values in `apps/server/.env` — real bucket checked with made-up files (2026-12-10)
-- [ ] **You:** try R2 in the app locally with a test design (STATUS → Next steps), then switch Railway (TECH-STACK §8: copy, then `STORAGE_DRIVER=r2`)
+- [x] **You + Code:** switch Railway to R2 (2026-12-11: prod variables, 153 files copied, `STORAGE_DRIVER=r2`)
+- [ ] **You:** open a project on the live site (3D model, image, video — skip around); after a few days without problems, remove the Railway Volume
 - [ ] **Code:** direct uploads to R2 (signed upload URL — big videos / imports not through server memory)
 - [ ] **Code + You:** separate **production database** branch in Neon (now `staging`); backups / restore tested
 - [ ] **Code:** "Change my password" for users
@@ -84,7 +85,7 @@
 - [ ] **Code:** fix the "removeChild" browser error on every project load (draw the loading overlay outside the Canvas)
 - [ ] **Code:** check Sentry for open issues and fix them
 - [ ] **Code:** fill in the clean live site: client company, users, real libraries (no test data)
-- [ ] **Code:** update STATUS "Known issues" (several still say files are on the local disk — now Railway Volume)
+- [x] **Code:** update STATUS "Known issues" about file storage (2026-12-11)
 
 ## 7. Client testing and launch (M8)
 
