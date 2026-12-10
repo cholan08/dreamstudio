@@ -178,7 +178,7 @@
 - Library security notices (`pnpm audit --prod`, 2026-12-11): cross-spawn, effect, minimatch — not reachable by users (Windows-only / Prisma tools / build-time). Recheck after 2026-12-14, when the fixed versions are two weeks old.
 - Production login across two domains (Cloudflare Pages + Railway) needs same-site cookies: plan is to route `/api` through the client's domain (proxy) in the test deployment.
 - Two people editing the same version at once: the last save wins.
-- Every project load logs one browser error ("removeChild … not a child of this node"): the "Loading the 3D model" overlay (`LoadingModel` in `EditorCanvas.tsx`, a drei `<Html>` in the Suspense fallback) is unmounted mid-render. Harmless, but it would reach Sentry — fix: draw that overlay outside the Canvas.
+- ~~Every project load logged a "removeChild" browser error~~ — fixed 2026-12-11: the "Loading the 3D model" box is now drawn over the canvas instead of inside it (checked in headless Chrome: old code 2 errors, new code 0).
 - AI monthly limit is soft: a call already running when the limit is reached still finishes (a month can end a few cents above the limit). Claude prices are in a table in `apps/server/src/ai/pricing.ts` — update it if Anthropic changes prices.
 - Railway: merges into `main` do not deploy automatically until the Railway GitHub App is installed on the repo — start deploys by hand until then.
 - Walk mode has no walls yet (you can walk through them).

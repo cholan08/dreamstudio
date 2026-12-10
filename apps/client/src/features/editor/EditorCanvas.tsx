@@ -1,4 +1,4 @@
-import { Html, OrbitControls } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import { Canvas, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Suspense, useEffect, useMemo, useRef, type ComponentRef } from 'react';
 import {
@@ -60,30 +60,52 @@ export function EditorCanvas({ url, visibility, resetToken }: EditorCanvasProps)
   // Paused while a photoreal image renders, so the graphics chip works on that alone.
   const rendering = useEditorStore((state) => state.rendering);
   return (
-    <Canvas
-      frameloop={rendering ? 'never' : 'always'}
-      // Stencil: the view outside shows only through windows (RoomAdditions).
-      gl={{ stencil: true }}
-      shadows="percentage"
-      camera={{ position: [6, 5, 6], fov: 50, near: 0.05, far: 500 }}
-      onPointerMissed={(event) => {
-        if (event.type === 'click' && !isBusyDragging()) clearSelection();
-      }}
-    >
-      <Suspense fallback={<LoadingModel />}>
-        <EditableModel url={url} visibility={visibility} resetToken={resetToken} />
-      </Suspense>
-      <SceneBridge />
-    </Canvas>
+    <div className="relative h-full w-full">
+      <Canvas
+        frameloop={rendering ? 'never' : 'always'}
+        // Stencil: the view outside shows only through windows (RoomAdditions).
+        gl={{ stencil: true }}
+        shadows="percentage"
+        camera={{ position: [6, 5, 6], fov: 50, near: 0.05, far: 500 }}
+        onPointerMissed={(event) => {
+          if (event.type === 'click' && !isBusyDragging()) clearSelection();
+        }}
+      >
+        <Suspense fallback={<LoadingSignal />}>
+          <EditableModel url={url} visibility={visibility} resetToken={resetToken} />
+        </Suspense>
+        <SceneBridge />
+      </Canvas>
+      <LoadingModel />
+    </div>
   );
 }
 
-/** "Loading the 3D model… 45 %" with a bar, while the file downloads. */
+/**
+ * Inside the canvas while the model loads: only tells the overlay below. (Drawing the overlay
+ * here, as drei <Html> in the Suspense fallback, logged a "removeChild" browser error on every
+ * project load when the fallback was removed mid-render.)
+ */
+function LoadingSignal() {
+  const setLoading = useLoadProgress((state) => state.setLoading);
+  useEffect(() => {
+    setLoading(true);
+    return () => setLoading(false);
+  }, [setLoading]);
+  return null;
+}
+
+/** "Loading the 3D model… 45 %" with a bar over the 3D view, while the file downloads. */
 function LoadingModel() {
+  const loading = useLoadProgress((state) => state.loading);
   const fraction = useLoadProgress((state) => state.fraction);
+  if (!loading) return null;
   return (
-    <Html center className="pointer-events-none">
-      <div className="w-64 rounded-xl border border-neutral-200 bg-white/95 p-4 text-center shadow-pop">
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <div
+        role="status"
+        className="w-64 rounded-xl border border-neutral-200 bg-white/95 p-4 text-center shadow-pop"
+      >
         <p className="text-sm font-medium whitespace-nowrap text-neutral-900">
           Loading the 3D model{fraction !== null ? ` · ${Math.round(fraction * 100)}%` : '…'}
         </p>
@@ -99,7 +121,7 @@ function LoadingModel() {
         </div>
         <p className="mt-2 text-xs text-neutral-500">Big designs take a few seconds.</p>
       </div>
-    </Html>
+    </div>
   );
 }
 

@@ -88,7 +88,7 @@
 - [x] gzip — already on: the live site sends main JS gzipped (2.6 MB → 0.8 MB, checked 2026-12-11)
 - [ ] **Code:** split the client bundle (main JS 2.6 MB) — only if first load feels slow
 - [ ] **Code:** resize texture images on upload (≤ 2048 px)
-- [ ] **Code:** fix the "removeChild" browser error on every project load (draw the loading overlay outside the Canvas)
+- [x] **Code:** fix the "removeChild" browser error on every project load (2026-12-11)
 - [ ] **Code:** check Sentry for open issues and fix them
 - [ ] **Code:** fill in the clean live site: client company, users, real libraries (no test data)
 - [x] **Code:** update STATUS "Known issues" about file storage (2026-12-11)
