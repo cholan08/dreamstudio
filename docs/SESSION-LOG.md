@@ -591,3 +591,4 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - The guide is a shareable page (no document connector here); the developer shares it or prints it to PDF. Screenshots only from made-up designs.
 - This network often drops the connection to the Neon dev database ("Can't reach database server"); scripts retry. Not seen on Railway.
+- Deployed 2026-12-11 (`cd9d70c`, `2a6e718`): clean start (files on R2), new loading box in the live code.
