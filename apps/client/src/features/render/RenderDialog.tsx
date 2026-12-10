@@ -44,6 +44,7 @@ interface FormState {
   watermark: boolean;
   roomLight: boolean;
   autoExposure: boolean;
+  matchColours: boolean;
 }
 
 const DEFAULT_FORM: FormState = {
@@ -56,6 +57,7 @@ const DEFAULT_FORM: FormState = {
   watermark: true,
   roomLight: true,
   autoExposure: true,
+  matchColours: true,
 };
 const STORAGE_KEY = 'dreamstudio.renderSettings';
 
@@ -75,6 +77,8 @@ function loadForm(): FormState {
       roomLight: typeof saved?.roomLight === 'boolean' ? saved.roomLight : DEFAULT_FORM.roomLight,
       autoExposure:
         typeof saved?.autoExposure === 'boolean' ? saved.autoExposure : DEFAULT_FORM.autoExposure,
+      matchColours:
+        typeof saved?.matchColours === 'boolean' ? saved.matchColours : DEFAULT_FORM.matchColours,
     };
   } catch {
     return DEFAULT_FORM;
@@ -292,6 +296,7 @@ export function RenderDialog({
           camera,
           exposure: baseExposure.current,
           autoExposure: form.autoExposure,
+          matchColours: form.matchColours,
         },
         {
           onProgress: setProgress,
@@ -406,6 +411,14 @@ export function RenderDialog({
                     onChange={(event) => set('autoExposure', event.target.checked)}
                   />
                   Auto brightness — brighten the image if it comes out dark
+                </label>
+                <label className="flex items-center gap-2 text-xs text-neutral-700">
+                  <input
+                    type="checkbox"
+                    checked={form.matchColours}
+                    onChange={(event) => set('matchColours', event.target.checked)}
+                  />
+                  Colours like the live view — white balance against warm light bouncing around
                 </label>
                 <label className="flex items-center gap-2 text-xs text-neutral-700">
                   <input

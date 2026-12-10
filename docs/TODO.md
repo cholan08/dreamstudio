@@ -32,6 +32,8 @@
 - [ ] **You:** photoreal image **with a window, a false ceiling and the view outside** (never tested — needs WebGPU)
 - [ ] **You:** view outside now shows **only through windows** (2026-12-10) — check in Orbit / Walk; take one photoreal image from Orbit (outside the room): if the garden background looks wrong there, hide the outside view for images taken from outside (small change)
 - [ ] **You:** **Night** photoreal image — are lights as bright as in the live view?
+- [x] **Code:** photoreal much more yellow than the live view → "Colours like the live view" white balance (2026-12-11)
+- [ ] **You:** render the same HD view again on the live site after the deploy — colours now like the live view?
 - [ ] **You + Code:** tune `LUMEN_SCALE` (`lighting.ts`) and `ROOM_LIGHT_RADIANCE` (`renderLighting.ts`) by eye
 - [ ] **You:** M7 Videos — Quick + Photoreal video, intro / outro, plays in Windows and on a phone
 - [ ] **You:** M8 re-import — import the same design again → work carried over; Copy work

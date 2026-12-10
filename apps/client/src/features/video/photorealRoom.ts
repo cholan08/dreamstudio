@@ -1,6 +1,7 @@
 import type { Scene, WebGLRenderer } from 'three';
 import type { CameraState } from '../editor/cameraBridge';
 import { makeCamera, PhotorealEngine, type RenderProgress } from '../render/photoreal';
+import type { Vec3 } from '../render/whiteBalance';
 import { VideoCancelled, type RoomRenderer } from './videoEngine';
 
 /** Samples per pixel for each video frame (the denoiser cleans up the rest). */
@@ -16,14 +17,16 @@ export interface PhotorealVideoOptions {
   denoise: boolean;
   roomLight: boolean;
   autoExposure: boolean;
+  /** White balance so the colours match the live view (measured once, like the brightness). */
+  matchColours: boolean;
   /** The designer's exposure. */
   exposure: number;
 }
 
 /**
  * "Photoreal" look: every frame path traced (WebGPU) and denoised. The scene is captured once;
- * only the camera moves. Brightness is fixed for the whole video (no flicker): measured once
- * on a test frame when auto brightness is on. The same noise pattern is used every frame
+ * only the camera moves. Brightness and colours are fixed for the whole video (no flicker):
+ * measured once on a test frame when auto brightness / colour matching is on. The same noise pattern is used every frame
  * (stable noise), which also keeps the video calm.
  */
 export class PhotorealRoomRenderer implements RoomRenderer {
@@ -31,6 +34,7 @@ export class PhotorealRoomRenderer implements RoomRenderer {
     private readonly engine: PhotorealEngine,
     private readonly options: PhotorealVideoOptions,
     private exposure: number,
+    private readonly whiteBalance: Vec3,
   ) {}
 
   /** Prepares the path tracer; `probe` is the camera for the brightness test frame. */
@@ -57,11 +61,12 @@ export class PhotorealRoomRenderer implements RoomRenderer {
           camera: probe,
           exposure,
           autoExposure: options.autoExposure,
+          matchColours: options.matchColours,
         },
         onProgress,
       );
       if (options.autoExposure) exposure = test.exposure;
-      return new PhotorealRoomRenderer(engine, options, exposure);
+      return new PhotorealRoomRenderer(engine, options, exposure, test.whiteBalance);
     } catch (error) {
       engine.dispose();
       throw error;
@@ -82,6 +87,8 @@ export class PhotorealRoomRenderer implements RoomRenderer {
       camera: state,
       exposure: this.exposure,
       autoExposure: false,
+      matchColours: false,
+      whiteBalance: this.whiteBalance,
     });
     return image;
   }

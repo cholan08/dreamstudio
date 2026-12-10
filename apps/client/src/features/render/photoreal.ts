@@ -1,6 +1,8 @@
 import {
   ACESFilmicToneMapping,
+  FloatType,
   PerspectiveCamera,
+  WebGLRenderTarget,
   type BufferGeometry,
   type DataTexture,
   type Material,
@@ -16,6 +18,15 @@ import { initUNetFromURL } from 'oidn-webgpu';
 import type { CameraState } from '../editor/cameraBridge';
 import { captureStudioEnvironment } from './environmentCapture';
 import { addRoomLight, autoExposureStep, logAverageLuminance } from './renderLighting';
+import { addWhiteBalance, type OutputMaterial, type WhiteBalanceGains } from './whiteBalanceNode';
+import {
+  NEUTRAL_BALANCE,
+  averageDisplayed,
+  averageToneMapped,
+  colourBalance,
+  whiteBalanceStep,
+  type Vec3,
+} from './whiteBalance';
 
 /** Open Image Denoise network (Apache 2.0), served from `public/denoiser/`. */
 const DENOISER_WEIGHTS_URL = '/denoiser/rt_hdr_alb_nrm.tza';
@@ -55,12 +66,21 @@ export interface RenderJob {
   exposure: number;
   /** Brighten the image while rendering when it comes out too dark. */
   autoExposure: boolean;
+  /** Adjust the white balance while rendering until the colours match the live view. */
+  matchColours: boolean;
+  /** White-balance gains to start from (default neutral); fixed when `matchColours` is off. */
+  whiteBalance?: Vec3;
 }
 
 export interface RenderHandlers {
   onProgress: (progress: RenderProgress) => void;
-  /** The finished image (a 2D canvas), whether noise removal failed, and the exposure used. */
-  onComplete: (image: HTMLCanvasElement, denoiseFailed: boolean, exposure: number) => void;
+  /** The finished image (a 2D canvas), whether noise removal failed, the exposure and white balance used. */
+  onComplete: (
+    image: HTMLCanvasElement,
+    denoiseFailed: boolean,
+    exposure: number,
+    whiteBalance: Vec3,
+  ) => void;
 }
 
 export function makeCamera(state: CameraState, aspect: number): PerspectiveCamera {
@@ -124,6 +144,45 @@ function hideLiveOnly(scene: Scene): () => void {
 }
 
 /**
+ * The tracer's output material is internal in three-gpu-pathtracer 0.0.28 (pinned):
+ * `_blitQuad.material`. `whiteBalance.test.ts` fails if an update moves it. Without it, images
+ * simply get no white balance.
+ */
+function tracerOutputMaterial(tracer: WebGPUPathTracer): OutputMaterial | null {
+  const quad = (tracer as unknown as { _blitQuad?: { material?: OutputMaterial } })._blitQuad;
+  return quad?.material ?? null;
+}
+
+/**
+ * The live view's colour balance from `camera`, as the designer sees it (tone mapped with the
+ * live exposure): a small linear render of the live scene. Null when it cannot be measured.
+ */
+function measureLiveColours(
+  scene: Scene,
+  gl: WebGLRenderer,
+  camera: PerspectiveCamera,
+): Vec3 | null {
+  const width = 96;
+  const height = Math.max(1, Math.round(width / camera.aspect));
+  // No tone mapping into a render target: the pixels stay linear (HDR).
+  const target = new WebGLRenderTarget(width, height, { type: FloatType, stencilBuffer: true });
+  const previous = gl.getRenderTarget();
+  try {
+    gl.setRenderTarget(target);
+    gl.clear();
+    gl.render(scene, camera);
+    const pixels = new Float32Array(width * height * 4);
+    gl.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+    return colourBalance(averageToneMapped(pixels, gl.toneMappingExposure));
+  } catch {
+    return null;
+  } finally {
+    gl.setRenderTarget(previous);
+    target.dispose();
+  }
+}
+
+/**
  * Photoreal images in the browser: path tracing on WebGPU (three-gpu-pathtracer), then Open Image
  * Denoise. Uses its own canvas and graphics context; the live view is paused meanwhile.
  */
@@ -132,11 +191,15 @@ export class PhotorealEngine {
   private denoiser: OIDNDenoiser | null = null;
   private denoiseFailed = false;
   private disposed = false;
+  /** The live view's colours from the render camera (white-balance target), measured in setScene. */
+  private liveColours: Vec3 | null = null;
 
   private constructor(
     readonly canvas: HTMLCanvasElement,
     private readonly renderer: WebGPURenderer,
     private readonly tracer: WebGPUPathTracer,
+    /** White-balance gains applied before tone mapping (null = not available). */
+    private readonly whiteBalance: WhiteBalanceGains | null,
   ) {}
 
   static async create(canvas: HTMLCanvasElement): Promise<PhotorealEngine> {
@@ -151,7 +214,10 @@ export class PhotorealEngine {
     renderer.toneMapping = ACESFilmicToneMapping; // same as the live view
     const tracer = new WebGPUPathTracer(renderer);
     tracer.minSamples = 1;
-    return new PhotorealEngine(canvas, renderer, tracer);
+    const output = tracerOutputMaterial(tracer);
+    const whiteBalance = output ? addWhiteBalance(output) : null;
+    if (!whiteBalance) console.warn('Photoreal: white balance unavailable (path tracer changed).');
+    return new PhotorealEngine(canvas, renderer, tracer, whiteBalance);
   }
 
   /**
@@ -164,6 +230,8 @@ export class PhotorealEngine {
     camera: PerspectiveCamera,
     options: { roomLight: boolean },
   ): void {
+    // First, as the designer sees it: live environment, no room light.
+    this.liveColours = this.whiteBalance ? measureLiveColours(scene, gl, camera) : null;
     this.environment?.dispose();
     this.environment = captureStudioEnvironment(gl);
     const liveEnvironment = scene.environment;
@@ -186,6 +254,9 @@ export class PhotorealEngine {
     this.stop();
     renderer.setSize(job.width, job.height, false);
     renderer.toneMappingExposure = job.exposure;
+    let gains: Vec3 = job.whiteBalance ?? NEUTRAL_BALANCE;
+    this.whiteBalance?.value.set(...gains);
+    const matchColours = job.matchColours && Boolean(this.whiteBalance && this.liveColours);
 
     this.denoiseFailed = false;
     if (job.denoise) {
@@ -202,7 +273,8 @@ export class PhotorealEngine {
     tracer.maxSamples = job.samples;
     tracer.setCamera(makeCamera(job.camera, job.width / job.height));
 
-    // Auto brightness: measure a small copy of the image now and then while samples come in.
+    // Auto brightness and colours: measure a small copy of the image now and then while samples
+    // come in.
     let stage: RenderStage = 'building';
     let samplesDone = 0;
     let frame = 0;
@@ -231,9 +303,9 @@ export class PhotorealEngine {
     void renderer.setAnimationLoop(() => {
       tracer.renderSample();
       frame++;
-      // Settle before the last samples, so the denoised result uses the final exposure.
+      // Settle before the last samples, so the denoised result uses the final exposure + colours.
       if (
-        job.autoExposure &&
+        (job.autoExposure || matchColours) &&
         probeContext &&
         frame % (job.samples >= 128 ? 15 : 3) === 0 &&
         stage === 'rendering' &&
@@ -242,11 +314,21 @@ export class PhotorealEngine {
       ) {
         probeContext.drawImage(this.canvas, 0, 0, probe.width, probe.height);
         const pixels = probeContext.getImageData(0, 0, probe.width, probe.height).data;
-        renderer.toneMappingExposure = autoExposureStep(
-          renderer.toneMappingExposure,
-          logAverageLuminance(pixels),
-          job.exposure,
-        );
+        if (job.autoExposure) {
+          renderer.toneMappingExposure = autoExposureStep(
+            renderer.toneMappingExposure,
+            logAverageLuminance(pixels),
+            job.exposure,
+          );
+        }
+        if (matchColours) {
+          gains = whiteBalanceStep(
+            gains,
+            colourBalance(averageDisplayed(pixels)),
+            this.liveColours,
+          );
+          this.whiteBalance?.value.set(...gains);
+        }
       }
       // Copy right after drawing, in the same task: a WebGPU canvas is only readable until the
       // frame is shown.
@@ -261,7 +343,7 @@ export class PhotorealEngine {
         context.drawImage(this.canvas, 0, 0);
         const failed = this.denoiseFailed;
         this.stop();
-        handlers.onComplete(image, failed, renderer.toneMappingExposure);
+        handlers.onComplete(image, failed, renderer.toneMappingExposure, gains);
       }
     });
   }
@@ -273,13 +355,18 @@ export class PhotorealEngine {
   renderOnce(
     job: RenderJob,
     onProgress: (progress: RenderProgress) => void = () => {},
-  ): Promise<{ image: HTMLCanvasElement; denoiseFailed: boolean; exposure: number }> {
+  ): Promise<{
+    image: HTMLCanvasElement;
+    denoiseFailed: boolean;
+    exposure: number;
+    whiteBalance: Vec3;
+  }> {
     return new Promise((resolve, reject) => {
       this.start(job, {
         onProgress,
-        onComplete: (image, denoiseFailed, exposure) => {
+        onComplete: (image, denoiseFailed, exposure, whiteBalance) => {
           this.rejectPending = null;
-          resolve({ image, denoiseFailed, exposure });
+          resolve({ image, denoiseFailed, exposure, whiteBalance });
         },
       });
       this.rejectPending = reject;

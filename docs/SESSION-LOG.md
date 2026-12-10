@@ -550,3 +550,14 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - Switch order: variables with `STORAGE_DRIVER=disk` → deploy → copy → `STORAGE_DRIVER=r2` → deploy → copy again. No file was ever missing on the live site.
 - The Railway Volume stays mounted as a backup for a few days, then it can be removed.
+
+## 2026-12-11 — Photoreal colours like the live view
+
+**Created**
+
+- `render/whiteBalance.ts` (CPU ACES copy, colour averages, `whiteBalanceStep`) and `render/whiteBalanceNode.ts` (gains multiplied into the path tracer's output material before tone mapping); tests `whiteBalance.test.ts` (incl. guards for three's ACES constants and the tracer's output material) and `whiteBalanceNode.test.ts`.
+- `PhotorealEngine.setScene` measures the live view's colours from the render camera; the render loop steps the gains with the auto-brightness probe. Option **"Colours like the live view"** (default on) in the Photoreal image and Video windows; videos keep the gains from the test frame.
+
+**Decisions**
+
+- Target = the live view's average colour (not neutral grey), so intended moods stay; red / blue stay within ½–2× of green; brightness unchanged (auto brightness does that).

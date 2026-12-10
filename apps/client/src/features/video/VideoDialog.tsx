@@ -47,6 +47,7 @@ interface FormState {
   denoise: boolean;
   roomLight: boolean;
   autoExposure: boolean;
+  matchColours: boolean;
 }
 
 const storageKey = (importId: string) => `dreamstudio.video.${importId}`;
@@ -66,6 +67,7 @@ function loadForm(importId: string, views: CameraView[]): FormState {
     denoise: true,
     roomLight: true,
     autoExposure: true,
+    matchColours: true,
   };
   const flag = (value: unknown, fallbackValue: boolean) =>
     typeof value === 'boolean' ? value : fallbackValue;
@@ -93,6 +95,7 @@ function loadForm(importId: string, views: CameraView[]): FormState {
       denoise: flag(saved.denoise, fallback.denoise),
       roomLight: flag(saved.roomLight, fallback.roomLight),
       autoExposure: flag(saved.autoExposure, fallback.autoExposure),
+      matchColours: flag(saved.matchColours, fallback.matchColours),
     };
   } catch {
     return fallback;
@@ -260,6 +263,7 @@ export function VideoDialog({
           denoise: form.denoise,
           roomLight: form.roomLight,
           autoExposure: form.autoExposure,
+          matchColours: form.matchColours,
           exposure,
         },
         (progress: RenderProgress) =>
@@ -564,6 +568,10 @@ export function VideoDialog({
                         ['denoise', 'Remove noise (recommended)'],
                         ['roomLight', 'Room light — soft light from the ceiling'],
                         ['autoExposure', 'Auto brightness (set once for the whole video)'],
+                        [
+                          'matchColours',
+                          'Colours like the live view (set once for the whole video)',
+                        ],
                       ] as const
                     ).map(([key, text]) => (
                       <label key={key} className="flex items-center gap-2 text-xs text-neutral-700">
