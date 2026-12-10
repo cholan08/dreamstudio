@@ -499,3 +499,24 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - Images and results live on fal's storage for 1 hour only.
 - No webhooks: the server checks fal while the browser polls; the result is saved once.
 - The watermark is upscaled with the image (no clean copy is kept).
+
+## 2026-12-10 — Project to-do list
+
+**Created**
+
+- `docs/TODO.md`: one checklist from today to a finished product (unblock, v1 checks, AI checks, client inputs, real content, production readiness, client testing + launch, small improvements, Step D, other Phase 2), with an owner per item.
+
+**Decisions**
+
+- `docs/TODO.md` is the master to-do list; STATUS keeps the details of each item.
+- PR #10 (Step C 4K upscaling) is merged into `main`; deploy still to be started by hand.
+
+## 2026-12-10 — View outside only through windows
+
+**Created**
+
+- Each window draws an invisible opening mask that marks the stencil buffer; the outside panorama is drawn only there (`RoomAdditions.tsx`). Stencil switched on in the live Canvas and the Quick video renderer; `PhotorealEngine` hides `liveOnly` meshes while capturing.
+
+**Decisions**
+
+- The garden / city / sea panorama no longer replaces the whole background in Orbit; it shows through windows only. Photoreal still traces the full sphere (it lights the room through the windows).

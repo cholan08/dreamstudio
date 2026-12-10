@@ -5,6 +5,7 @@ import {
   type DataTexture,
   type Material,
   type Mesh,
+  type Object3D,
   type Scene,
   type Texture,
   type WebGLRenderer,
@@ -106,6 +107,23 @@ function addTemporaryTangents(scene: Scene): () => void {
 }
 
 /**
+ * Hides live-view-only meshes (`userData.liveOnly`, e.g. the window masks of the view outside)
+ * while the tracer captures the scene: it skips invisible meshes. Returns the undo.
+ */
+function hideLiveOnly(scene: Scene): () => void {
+  const hidden: Object3D[] = [];
+  scene.traverse((object) => {
+    if (object.userData.liveOnly && object.visible) {
+      object.visible = false;
+      hidden.push(object);
+    }
+  });
+  return () => {
+    for (const object of hidden) object.visible = true;
+  };
+}
+
+/**
  * Photoreal images in the browser: path tracing on WebGPU (three-gpu-pathtracer), then Open Image
  * Denoise. Uses its own canvas and graphics context; the live view is paused meanwhile.
  */
@@ -152,9 +170,11 @@ export class PhotorealEngine {
     scene.environment = this.environment;
     const removeTangents = addTemporaryTangents(scene);
     const removeRoomLight = options.roomLight ? addRoomLight(scene) : () => {};
+    const showLiveOnly = hideLiveOnly(scene);
     try {
       this.tracer.setScene(scene, camera);
     } finally {
+      showLiveOnly();
       removeRoomLight();
       removeTangents();
       scene.environment = liveEnvironment;

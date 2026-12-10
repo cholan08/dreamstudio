@@ -62,6 +62,8 @@ export function EditorCanvas({ url, visibility, resetToken }: EditorCanvasProps)
   return (
     <Canvas
       frameloop={rendering ? 'never' : 'always'}
+      // Stencil: the view outside shows only through windows (RoomAdditions).
+      gl={{ stencil: true }}
       shadows="percentage"
       camera={{ position: [6, 5, 6], fov: 50, near: 0.05, far: 500 }}
       onPointerMissed={(event) => {

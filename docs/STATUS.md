@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-09 (Phase 2 AI — Step C 4K upscaling built)
+**Last updated:** 2026-12-10 (master to-do list: [TODO.md](TODO.md))
 
 ## Where we are
 
@@ -20,7 +20,7 @@
 | **M8 — Sync + launch**    | **Re-import sync built** (materials matched part by part by ID or place + size; lighting, furniture, views copied; report; manual copy). Launch part = Hosting + client testing                                                                             |
 | **Hosting**               | **Live** — https://dreamstudio.xenoware.in, Railway (Singapore) builds `main`; server also serves the client; files on a Railway Volume; Sentry on (with browser source maps); starter materials + furniture added                                          |
 | **Client feedback (S15)** | **Built**, merged into `main` (PR #5) and deployed — new workspace, whole-cabinet selection, doors open / close, false ceilings, windows + outside view, wall panels, furniture editing, 3D Warehouse import, COLLADA import fixes                          |
-| **Phase 2 — AI features** | **Step 0 + A built**, merged (PR #7) and deployed 2026-12-09 — AI switch, monthly limit, usage; Match with AI. **Step B design assistant** merged (PR #9) and deployed. **Step C 4K upscaling built** (branch `feat/ai-upscale`). Needs `ANTHROPIC_API_KEY` |
+| **Phase 2 — AI features** | **Step 0 + A built**, merged (PR #7) and deployed 2026-12-09 — AI switch, monthly limit, usage; Match with AI. **Step B design assistant** merged (PR #9) and deployed. **Step C 4K upscaling** merged (PR #10), deploy pending. Needs `ANTHROPIC_API_KEY`, `FAL_KEY` |
 
 ## What works today
 
@@ -100,8 +100,10 @@
 
 ## Next steps (in order)
 
+- **Master checklist for finishing the project: [TODO.md](TODO.md)** (2026-12-10). The items below give the details.
+
 - **Grok test mode (2026-12-08, local only):** until there is a Claude key, the developer can test AI features with Grok: add `AI_TEST_PROVIDER=grok`, `XAI_API_KEY=…` (and optionally `XAI_MODEL=grok-4.7`) to `apps/server/.env`, restart `pnpm dev`. The Company page and the Match window then say "Test mode". **Only with test designs — not the client's projects** (the client agreed to Anthropic / fal.ai, not xAI). Ignored on Railway.
-- **Phase 2 AI — Step C 4K upscaling built (2026-12-09, branch `feat/ai-upscale`, not merged):** project → **Media** → hover an HD / 2K image → **4K**: confirms the size and price (about **$0.08**), then fal.ai's Topaz "precision" upscaler (non-generative, CGI model, face enhancement off) makes a 3840 × 2160 copy; the tile shows "Upscaling to 4K…" and the new image appears with a "4K · AI" badge (the original stays; the watermark is upscaled with it). Images go to fal only for this and are deleted there after 1 hour. Migration `ai_jobs` applied on the dev branch (staging gets it on deploy). **Not yet tried with a real fal key.** **Developer:** create a fal.ai account (fal.ai → Keys), put `FAL_KEY` in `apps/server/.env` (and later Railway), restart `pnpm dev`, upscale one HD image; check the result, the time it took, and the cost on the Company page. Next: **Step D creators** (material / 3D model from a photo).
+- **Phase 2 AI — Step C 4K upscaling built (2026-12-09), merged into `main` (PR #10); deploy by hand until the Railway GitHub App is installed:** project → **Media** → hover an HD / 2K image → **4K**: confirms the size and price (about **$0.08**), then fal.ai's Topaz "precision" upscaler (non-generative, CGI model, face enhancement off) makes a 3840 × 2160 copy; the tile shows "Upscaling to 4K…" and the new image appears with a "4K · AI" badge (the original stays; the watermark is upscaled with it). Images go to fal only for this and are deleted there after 1 hour. Migration `ai_jobs` applied on the dev branch (staging gets it on deploy). **Not yet tried with a real fal key.** **fal account (2026-12-09):** $10 credit bought, but fal locked the new account ("locked by fal", manual lock) — emailed support@fal.ai, waiting. If fal will not unlock, ask for a refund; another upscaler needs the client's OK first (they agreed to Anthropic + fal.ai only). **Developer:** create a fal.ai account (fal.ai → Keys), put `FAL_KEY` in `apps/server/.env` (and later Railway), restart `pnpm dev`, upscale one HD image; check the result, the time it took, and the cost on the Company page. Next: **Step D creators** (material / 3D model from a photo).
 - **Phase 2 AI — Step B design assistant built (2026-12-09), merged (PR #9) and deployed:** project → **Assistant** tool (key 8; hidden while AI is off) → type e.g. "make the base unit doors dark walnut", "evening mood, pendants at 40 %", "LED under the wall units", "add a plant". Claude answers with a short reply and commands (materials / colours of cabinet groups or the selection, moods, switches, light layout, cabinet LEDs, false ceilings, view outside, furniture on a free floor spot); they run as **one undo step** (Undo button on the answer). Each result shows done / skipped with a reason. **Not yet tried with the real Claude** (no API key) — checked with tests and a route check. **Developer:** with `ANTHROPIC_API_KEY` set, try ~10 requests on a test design; note the answer time (effort is `medium`; `low` may be fast enough) and the cost on the Company page. Next: **Step C 4K upscaling** (needs a fal.ai account).
 - **Phase 2 AI — Step A material matching built (2026-12-08, same branch, not merged):** project → **Materials** tool → "From this design" → **Match with AI**: Claude suggests a library material for every design material without a match yet (name + texture picture; decor-code matches and remembered choices are skipped). Each row: Accept (= remembered choice, in every project), pick another, or Skip; "Accept all Same decor". Suggestions are stored per version and marked out of date when the library changes. Migration `ai_material_suggestions` applied on the dev branch. **Not yet tried with the real Claude** (no API key yet) — checked with a stand-in. **Developer:** add `ANTHROPIC_API_KEY` to `apps/server/.env`, restart `pnpm dev`, open a project → Materials → Match with AI → Find matches; check the suggestions and the cost on the Company page. Next: **Step B design assistant**.
 - **Phase 2 AI — Step 0 foundation built (2026-12-08, branch `feat/ai-foundation`, not merged):** Company page → **AI features** card (on / off, monthly limit in US $, this month's use per feature + latest uses; designers see the use, only admins change it). Server: `apps/server/src/ai/` (switch + limit checks, usage records, Claude client). Database migration `ai_foundation` applied on the Neon **dev** branch (staging / production get it on deploy). **Developer:** (1) restart `pnpm dev` (new packages `@anthropic-ai/sdk`, `vitest`); (2) create an Anthropic Console account + API key and put it in `apps/server/.env` and Railway as `ANTHROPIC_API_KEY` (never in the chat); (3) look at the Company page. Next: **Step A material matching**.
@@ -189,7 +191,7 @@
 - Windows cut only parts of category `WALL`; a window placed over a Cabinet Vision cabinet does not cut it. The opening's sides use the wall's material. Very complex wall shapes might cut slowly.
 - Wall panels stand 1 mm in front of the wall; they do not cut around windows or sockets (place several panels instead).
 - False ceilings follow the ceiling's visibility: hidden in Orbit unless being edited (then see-through).
-- The view outside is a panorama on a large sphere around the room: fine through windows; from far outside (Orbit) it shows as the background. Pictures are 3072 × 1536 (soft when a window fills a 4K image).
+- The view outside is a panorama on a large sphere around the room. Since 2026-12-10 the live view and Quick videos show it **only through windows** (stencil mask); the normal background stays elsewhere. Photoreal images taken from outside the room (Orbit) still show it as the background. Pictures are 3072 × 1536 (soft when a window fills a 4K image).
 - 3D Warehouse: no search inside the app (no public API; the terms forbid copying from the site without Trimble's written permission). Models may be used in our designs, images and videos, not passed on as model files. SketchUp `.skp` files cannot be read in the browser — download "Collada File".
 - Model import converts in the browser: very large models (hundreds of MB) may take long or run out of memory; Draco-compressed glTF is not supported.
 - Development only: editing `packages/shared` while the editor is open can reset the editor store through hot reload ("Saving failed", importId null) — reload the page.
@@ -202,7 +204,7 @@
 - LED bars are visible in the live view and hidden in photoreal images; downlight trims, tracks, pendants, wall lights and lamps are real fixtures and show in images too.
 - Imports uploaded before the database (in `apps/server/.data/imports/`) are not in any project — safe to delete.
 - Node 24.13 → `@nestjs/schematics` engine warning. Fix: update Node.
-- Git: GitHub repository `cholan08/dreamstudio` (origin). Changes go in through pull requests into `main`; Session 15 merged as PR #5.
+- Git: GitHub repository `cholan08/dreamstudio` (origin). Since 2026-12-10 work goes **straight to `main`** (developer's choice; pull requests no longer needed). Railway builds `main`, so push only tested work; risky features are switched on by settings (e.g. R2 by the `R2_*` variables).
 
 ## Accounts
 
@@ -210,7 +212,8 @@
 | ---------------------- | ---------------------------------------------- | ------------------------------------- |
 | Railway Hobby          | Developer has it, MCP added                    | Server (Hosting phase)                |
 | Neon                   | Developer has it, connected (dev branch + MCP) | Database                              |
-| Cloudflare (R2, Pages) | Developer has it                               | File storage + client (Hosting phase) |
+| Cloudflare (R2, Pages) | Developer has it; **R2 bought (10 GB), 2026-12-10** | File storage + client (Hosting phase) |
 | GitHub                 | Developer has it (`cholan08/dreamstudio`)      | Code backup, pull requests            |
 | Sentry                 | Developer has it (org `xenoware`)              | Error monitoring                      |
-| Anthropic, fal.ai      | Not needed yet                                 | Phase 2 (AI)                          |
+| Anthropic              | **API key ready** (local `.env`), 2026-12-10   | Phase 2 AI — Steps A, B               |
+| fal.ai                 | **Account unlocked**, 2026-12-10               | Phase 2 AI — Step C (4K), Step D      |

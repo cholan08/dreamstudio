@@ -211,7 +211,8 @@ export class QuickRoomRenderer implements RoomRenderer {
     height: number,
     exposure: number,
   ) {
-    this.gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    // Stencil: the view outside shows only through windows, as in the live view.
+    this.gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, stencil: true });
     this.gl.setPixelRatio(1);
     this.gl.setSize(width, height, false);
     this.gl.toneMapping = ACESFilmicToneMapping;

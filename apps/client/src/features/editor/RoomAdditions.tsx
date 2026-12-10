@@ -1,10 +1,15 @@
 import { useEffect, useMemo } from 'react';
 import {
+  AlwaysStencilFunc,
   BackSide,
   BoxGeometry,
   Color,
+  DoubleSide,
+  EqualStencilFunc,
   Matrix4,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  ReplaceStencilOp,
   SRGBColorSpace,
   SphereGeometry,
   TextureLoader,
@@ -66,6 +71,25 @@ const glassMaterial = new MeshStandardMaterial({
   opacity: 0.16,
   depthWrite: false,
 });
+
+/**
+ * The view outside shows only through windows: each window's opening marks its pixels in the
+ * stencil buffer (drawn first, invisible), and the outside sphere is drawn only on marked pixels.
+ * Anything in front (frames, walls, cabinets) is drawn later and covers it as usual.
+ */
+const OUTSIDE_STENCIL = 1;
+const windowMaskMaterial = new MeshBasicMaterial({
+  name: 'Window opening mask',
+  colorWrite: false,
+  depthWrite: false,
+  side: DoubleSide,
+  stencilWrite: true,
+  stencilRef: OUTSIDE_STENCIL,
+  stencilFunc: AlwaysStencilFunc,
+  stencilZPass: ReplaceStencilOp,
+});
+const WINDOW_MASK_ORDER = -2;
+const OUTSIDE_VIEW_ORDER = -1;
 
 interface RoomAdditionsProps {
   index: PartIndex;
@@ -248,6 +272,15 @@ function WindowView({ window, selected }: { window: WindowItem; selected: boolea
       userData={{ itemRef: { kind: 'window', id: window.id } }}
     >
       {frameGeometry && <mesh geometry={frameGeometry} material={frame} castShadow receiveShadow />}
+      {/* Live view only (the path tracer skips it): where the outside view may show. */}
+      <mesh
+        material={windowMaskMaterial}
+        renderOrder={WINDOW_MASK_ORDER}
+        raycast={() => null}
+        userData={{ liveOnly: true }}
+      >
+        <planeGeometry args={[window.widthM, window.heightM]} />
+      </mesh>
       {panes.map((pane, i) => (
         <mesh key={i} position={pane.center} material={glassMaterial}>
           <planeGeometry args={pane.size} />
@@ -324,7 +357,9 @@ const backdropGeometry = (() => {
 
 /**
  * The world outside: a large sphere around the room showing a panorama. It glows by itself,
- * so photoreal images get daylight through the windows too.
+ * so photoreal images get daylight through the windows too. In the live view and Quick videos
+ * it is drawn only through window openings (stencil, see `windowMaskMaterial`), so the room's
+ * usual background stays everywhere else.
  */
 function OutsideBackdrop({
   scene,
@@ -351,6 +386,10 @@ function OutsideBackdrop({
         // Set with the picture (below), so it never flashes white.
         emissiveIntensity: 0,
         depthWrite: false,
+        // Only where a window opening marked the stencil (stencilWrite turns the test on).
+        stencilWrite: true,
+        stencilRef: OUTSIDE_STENCIL,
+        stencilFunc: EqualStencilFunc,
       }),
     [],
   );
@@ -370,7 +409,7 @@ function OutsideBackdrop({
       rotation={[0, rotationDeg * DEG, 0]}
       scale={radius}
       raycast={() => null}
-      renderOrder={-1}
+      renderOrder={OUTSIDE_VIEW_ORDER}
     />
   );
 }
