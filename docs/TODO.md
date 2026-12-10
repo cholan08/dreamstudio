@@ -82,7 +82,8 @@
 - [ ] **Code + You:** separate **production database** branch in Neon (now `staging`); backups / restore tested
 - [ ] **Code:** "Change my password" for users
 - [ ] **Code:** "Forgot password" (needs email sending — choose a mail service)
-- [ ] **Code:** gzip responses + split the client bundle (≈ 3 MB JS)
+- [x] gzip — already on: the live site sends main JS gzipped (2.6 MB → 0.8 MB, checked 2026-12-11)
+- [ ] **Code:** split the client bundle (main JS 2.6 MB) — only if first load feels slow
 - [ ] **Code:** resize texture images on upload (≤ 2048 px)
 - [ ] **Code:** fix the "removeChild" browser error on every project load (draw the loading overlay outside the Canvas)
 - [ ] **Code:** check Sentry for open issues and fix them

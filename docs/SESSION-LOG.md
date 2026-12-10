@@ -561,3 +561,4 @@ Current state and next steps: [STATUS.md](STATUS.md).
 **Decisions**
 
 - Target = the live view's average colour (not neutral grey), so intended moods stay; red / blue stay within ½–2× of green; brightness unchanged (auto brightness does that).
+- Deployed 2026-12-11 (`5226375`); the live Photoreal window shows the option. The live site already sends gzip (main JS 2.6 MB → 0.8 MB), so no compression work is needed.
