@@ -16,7 +16,7 @@
 - [x] **You:** get the fal.ai account unlocked (done 2026-12-10)
 - [ ] **You:** `FAL_KEY` in `apps/server/.env` and Railway
 - [x] **You:** buy Cloudflare R2 (10 GB, 2026-12-10)
-- [ ] **You:** R2 buckets `dreamstudio-dev` + `dreamstudio-prod` (location Asia-Pacific) and one API token per bucket (Object Read & Write) → `R2_*` lines in `apps/server/.env` (dev bucket) and Railway (prod bucket)
+- [x] **You:** R2 buckets `dreamstudio-dev` + `dreamstudio-prod` (location Asia-Pacific) and one API token per bucket (Object Read & Write) → `R2_*` lines in `apps/server/.env` (dev bucket) and Railway (prod bucket)
 - [ ] **You:** install the **Railway GitHub App** on `cholan08/dreamstudio` (https://github.com/apps/railway-app) so merges deploy by themselves
 - [ ] **You / Code:** deploy PR #10 (4K upscaling) — `railway redeploy --from-source -y` until auto-deploy works
 - [ ] **You:** update Node.js to the latest 24.x (24.15+)
@@ -73,7 +73,8 @@
 ## 6. Production readiness (before real daily use)
 
 - [x] **Code:** file storage → **Cloudflare R2** behind `STORAGE_DRIVER=r2` + copy script + video byte ranges (2026-12-10)
-- [ ] **You:** try R2 locally with a test design (STATUS → Next steps), then switch Railway (TECH-STACK §8: copy, then `STORAGE_DRIVER=r2`)
+- [x] **You:** R2 buckets + tokens; dev values in `apps/server/.env` — real bucket checked with made-up files (2026-12-10)
+- [ ] **You:** try R2 in the app locally with a test design (STATUS → Next steps), then switch Railway (TECH-STACK §8: copy, then `STORAGE_DRIVER=r2`)
 - [ ] **Code:** direct uploads to R2 (signed upload URL — big videos / imports not through server memory)
 - [ ] **Code + You:** separate **production database** branch in Neon (now `staging`); backups / restore tested
 - [ ] **Code:** "Change my password" for users
