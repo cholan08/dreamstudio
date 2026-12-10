@@ -520,3 +520,19 @@ Current state and next steps: [STATUS.md](STATUS.md).
 **Decisions**
 
 - The garden / city / sea panorama no longer replaces the whole background in Orbit; it shows through windows only. Photoreal still traces the full sphere (it lights the room through the windows).
+
+## 2026-12-10 — Cloudflare R2 storage
+
+**Created**
+
+- `apps/server/src/storage/`: `DiskStorage` (disk / Railway Volume) and `R2Storage` (Cloudflare R2, `@aws-sdk/client-s3` 3.1176.0) behind the same `StorageService`; `byte-range.ts`; `checkKey`.
+- `GET /api/renders/:id/file` answers byte ranges (206) — videos can be skipped forward / back.
+- `apps/server/scripts/copy-to-r2.mjs`: copies the volume's files to R2 (count first, `--yes` to copy, skips files already there).
+- Tests: `apps/server/test/storage.test.ts` (12).
+
+**Decisions**
+
+- Anthropic key, fal.ai and R2 (10 GB) are ready. Work goes straight to `main` (developer's choice); push only tested work.
+- R2 is switched on only by `STORAGE_DRIVER=r2`, so files can be copied before the switch.
+- Two buckets: `dreamstudio-dev` (local) and `dreamstudio-prod` (Railway), location Asia-Pacific, one token per bucket.
+- The browser still reads files through the API (login checked); direct uploads to R2 come later.

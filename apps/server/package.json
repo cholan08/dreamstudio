@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@aws-sdk/client-s3": "3.1176.0",
     "@dreamstudio/importer": "workspace:*",
     "@dreamstudio/shared": "workspace:*",
     "@fal-ai/client": "1.11.0",

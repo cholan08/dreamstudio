@@ -4,10 +4,12 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
   StreamableFile,
   UploadedFiles,
   UseInterceptors,
@@ -21,8 +23,10 @@ import {
   type CurrentUser as CurrentUserData,
   type RenderRecord,
 } from '@dreamstudio/shared';
+import type { Response } from 'express';
 import type { ZodType } from 'zod';
 import { CurrentUser } from '../auth/decorators';
+import { parseRangeHeader } from '../storage/byte-range';
 import { RendersService } from './renders.service';
 
 const upload = (maxBytes: number) =>
@@ -103,17 +107,30 @@ export class RendersController {
     );
   }
 
-  /** `GET /api/renders/:id/file` — the image; `?download=1` saves it with a readable name. */
+  /**
+   * `GET /api/renders/:id/file` — the image or video; `?download=1` saves it with a readable name.
+   * Answers byte ranges (206), so a video can be skipped forward / back in the browser.
+   */
   @Get('renders/:id/file')
   async file(
     @CurrentUser() user: CurrentUserData,
     @Param('id', ParseUUIDPipe) id: string,
+    @Res({ passthrough: true }) response: Response,
     @Query('download') download?: string,
+    @Headers('range') range?: string,
   ): Promise<StreamableFile> {
-    const file = await this.renders.open(user.companyId, id, 'file');
+    const file = await this.renders.open(user.companyId, id, 'file', parseRangeHeader(range));
+    response.setHeader('Accept-Ranges', 'bytes');
+    if (file.range) {
+      response.status(206);
+      response.setHeader(
+        'Content-Range',
+        `bytes ${file.range.start}-${file.range.end}/${file.size}`,
+      );
+    }
     return new StreamableFile(file.stream, {
       type: file.contentType,
-      length: file.size,
+      length: file.range ? file.range.end - file.range.start + 1 : file.size,
       disposition: `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
     });
   }

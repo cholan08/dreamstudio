@@ -8,6 +8,7 @@ import {
 } from '@dreamstudio/shared';
 import type { Prisma, Render } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import type { RangeRequest } from '../storage/byte-range';
 import { StorageService } from '../storage/storage.service';
 
 export interface UploadedMedia {
@@ -229,11 +230,16 @@ export class RendersService {
     return Buffer.concat(chunks);
   }
 
-  async open(companyId: string, id: string, what: 'file' | 'thumbnail') {
+  async open(
+    companyId: string,
+    id: string,
+    what: 'file' | 'thumbnail',
+    range?: RangeRequest | null,
+  ) {
     const render = await this.findOwned(companyId, id);
     const key = what === 'file' ? render.fileKey : render.thumbnailKey;
     if (!key) throw new NotFoundException('Not found.');
-    const file = await this.storage.openStream(key);
+    const file = await this.storage.openStream(key, range ?? undefined);
     if (!file) throw new NotFoundException('The file is missing.');
     const extension = key.split('.').pop() ?? '';
     return {

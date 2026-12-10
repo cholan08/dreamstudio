@@ -72,7 +72,9 @@
 
 ## 6. Production readiness (before real daily use)
 
-- [ ] **Code:** file storage → **Cloudflare R2** (or a Railway Bucket) + direct uploads (big videos not through server memory)
+- [x] **Code:** file storage → **Cloudflare R2** behind `STORAGE_DRIVER=r2` + copy script + video byte ranges (2026-12-10)
+- [ ] **You:** try R2 locally with a test design (STATUS → Next steps), then switch Railway (TECH-STACK §8: copy, then `STORAGE_DRIVER=r2`)
+- [ ] **Code:** direct uploads to R2 (signed upload URL — big videos / imports not through server memory)
 - [ ] **Code + You:** separate **production database** branch in Neon (now `staging`); backups / restore tested
 - [ ] **Code:** "Change my password" for users
 - [ ] **Code:** "Forgot password" (needs email sending — choose a mail service)

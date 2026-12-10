@@ -1,54 +1,46 @@
-import { Injectable } from '@nestjs/common';
-import { createReadStream } from 'node:fs';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { Injectable, Logger } from '@nestjs/common';
 import path from 'node:path';
-import type { Readable } from 'node:stream';
-
-const isNotFound = (error: unknown): boolean =>
-  (error as NodeJS.ErrnoException | null)?.code === 'ENOENT';
+import type { RangeRequest } from './byte-range';
+import { DiskStorage } from './disk-storage';
+import { R2Storage, r2ConfigFromEnv } from './r2-storage';
+import type { StorageBackend, StoredFile } from './storage.types';
 
 /**
- * File storage. For now: the local disk (`apps/server/.data`, git-ignored).
- * Will move to Cloudflare R2 behind these same methods once the account exists.
+ * Chooses where files live from `STORAGE_DRIVER`: `disk` (default — `STORAGE_DIR`, else
+ * `apps/server/.data`) or `r2` (Cloudflare R2, needs the `R2_*` variables). The R2 keys alone
+ * switch nothing, so files can be copied over before the switch (`scripts/copy-to-r2.mjs`).
  */
+export function storageFromEnv(env: NodeJS.ProcessEnv = process.env): StorageBackend {
+  const driver = (env.STORAGE_DRIVER ?? '').trim().toLowerCase() || 'disk';
+  if (driver === 'r2') return new R2Storage(r2ConfigFromEnv(env));
+  if (driver === 'disk') return new DiskStorage(path.resolve(env.STORAGE_DIR ?? '.data'));
+  throw new Error(`Unknown STORAGE_DRIVER "${driver}" (use "disk" or "r2").`);
+}
+
+/** File storage for every module: imports, materials, furniture, images, videos, logos. */
 @Injectable()
 export class StorageService {
-  private readonly root = path.resolve(process.env.STORAGE_DIR ?? '.data');
+  private readonly backend: StorageBackend;
 
-  private pathFor(key: string): string {
-    const file = path.resolve(this.root, key);
-    if (!file.startsWith(this.root + path.sep)) throw new Error(`Invalid storage key: ${key}`);
-    return file;
+  constructor() {
+    this.backend = storageFromEnv();
+    new Logger('Storage').log(`Files: ${this.backend.description}`);
   }
 
-  async put(key: string, data: Uint8Array | string): Promise<void> {
-    const file = this.pathFor(key);
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, data);
+  put(key: string, data: Uint8Array | string): Promise<void> {
+    return this.backend.put(key, data);
   }
 
   /** Deletes a file; no error if it does not exist. */
-  async remove(key: string): Promise<void> {
-    await rm(this.pathFor(key), { force: true });
+  remove(key: string): Promise<void> {
+    return this.backend.remove(key);
   }
 
-  async getText(key: string): Promise<string | null> {
-    try {
-      return await readFile(this.pathFor(key), 'utf8');
-    } catch (error) {
-      if (isNotFound(error)) return null;
-      throw error;
-    }
-  }
-
-  async openStream(key: string): Promise<{ stream: Readable; size: number } | null> {
-    const file = this.pathFor(key);
-    try {
-      const info = await stat(file);
-      return { stream: createReadStream(file), size: info.size };
-    } catch (error) {
-      if (isNotFound(error)) return null;
-      throw error;
-    }
+  /**
+   * Opens a file for reading; null when it does not exist. With a byte range (videos), only that
+   * part is read — `range` in the result says which bytes, `size` is the whole file.
+   */
+  openStream(key: string, range?: RangeRequest): Promise<StoredFile | null> {
+    return this.backend.open(key, range);
   }
 }
