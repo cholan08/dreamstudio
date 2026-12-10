@@ -8,6 +8,7 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   createProjectRequestSchema,
@@ -21,6 +22,7 @@ import {
 import { CurrentUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ImportsService } from '../imports/imports.service';
+import { RATE_LIMITS } from '../common/rate-limit';
 import { ProjectsService } from './projects.service';
 
 const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
@@ -58,6 +60,7 @@ export class ProjectsController {
   }
 
   /** `POST /api/projects/:id/imports` — upload a Cabinet Vision ZIP / .vok as the next version. */
+  @Throttle({ default: RATE_LIMITS.import })
   @Post(':id/imports')
   @UseInterceptors(FileInterceptor(IMPORT_FILE_FIELD, { limits: { fileSize: MAX_UPLOAD_BYTES } }))
   upload(

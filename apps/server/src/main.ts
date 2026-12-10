@@ -10,6 +10,40 @@ import { API_PREFIX } from '@dreamstudio/shared';
 import { AppModule } from './app.module';
 import { AuthService } from './auth/auth.service';
 import { clientOrigins } from './common/client-origins';
+import {
+  checkHostingConfig,
+  isBlockedAuthPath,
+  isForeignRequest,
+  isHostedOnHttps,
+  securityHeaders,
+  trustedOrigins,
+} from './common/security';
+
+/**
+ * Before everything else (also the login routes and the built client): security headers,
+ * requests from other websites refused, Better Auth's cross-company admin endpoints closed.
+ */
+function protect(app: NestExpressApplication): void {
+  const server = app.getHttpAdapter().getInstance();
+  server.disable('x-powered-by');
+  const headers = Object.entries(securityHeaders(isHostedOnHttps()));
+  const trusted = trustedOrigins();
+  server.use((req: Request, res: Response, next: NextFunction) => {
+    for (const [name, value] of headers) res.setHeader(name, value);
+    if (isBlockedAuthPath(req.path)) {
+      res.status(404).json({ statusCode: 404, message: 'Not found.' });
+      return;
+    }
+    if (isForeignRequest(req.method, req.headers.origin, trusted)) {
+      res.status(403).json({
+        statusCode: 403,
+        message: 'This request came from another website and was blocked.',
+      });
+      return;
+    }
+    next();
+  });
+}
 
 /**
  * Hosting: the server also serves the built client (apps/client/dist), so app and API share
@@ -46,6 +80,8 @@ function serveClient(app: NestExpressApplication): void {
 async function bootstrap() {
   // Local settings (DATABASE_URL, BETTER_AUTH_SECRET…). On Railway these are real environment variables.
   if (existsSync('.env')) process.loadEnvFile('.env');
+  // Hosted: refuse to start without a sign-in secret; warn about weak settings (names only).
+  for (const warning of checkHostingConfig()) console.warn(`Settings: ${warning}`);
 
   // Body parsing is added below, AFTER the login handler: Better Auth must read raw requests.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
@@ -54,6 +90,7 @@ async function bootstrap() {
     origin: clientOrigins(),
     credentials: true,
   });
+  protect(app);
 
   // Login routes (sign in, sign out, session…) handled by Better Auth.
   const { auth } = app.get(AuthService);

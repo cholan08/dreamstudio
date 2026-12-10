@@ -1,10 +1,12 @@
 import { Body, Controller, ForbiddenException, Get, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { setupRequestSchema, type SetupRequest, type SetupStatus } from '@dreamstudio/shared';
 import { AuthService } from '../auth/auth.service';
 import { createCompanyUser } from '../auth/create-user';
 import { Public } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { PrismaService } from '../prisma/prisma.service';
+import { RATE_LIMITS } from '../common/rate-limit';
 
 /** First run: creates the company and its first admin. Works only while there are no users. */
 @Public()
@@ -22,6 +24,7 @@ export class SetupController {
   }
 
   /** `POST /api/setup` — create the company + first admin. The client signs in afterwards. */
+  @Throttle({ default: RATE_LIMITS.setup })
   @Post()
   async run(
     @Body(new ZodValidationPipe(setupRequestSchema)) body: SetupRequest,

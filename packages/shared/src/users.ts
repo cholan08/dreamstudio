@@ -11,7 +11,8 @@ const emailSchema = z
   .toLowerCase()
   .email('Enter a valid email address.')
   .max(200, 'The email address is too long.');
-const passwordSchema = z
+/** A new password (Better Auth checks the same limits on the server). */
+export const passwordSchema = z
   .string()
   .min(8, 'The password needs at least 8 characters.')
   .max(128, 'The password is too long.');
@@ -49,8 +50,35 @@ export const userSummarySchema = z.object({
   email: z.string(),
   role: userRoleSchema,
   createdAt: z.string(),
+  /** False when an admin removed the person's access (they cannot sign in). */
+  active: z.boolean(),
 });
 export type UserSummary = z.infer<typeof userSummarySchema>;
+
+/** Body of `PUT /api/users/:id/password`: an admin sets a new password (ends their sessions). */
+export const setUserPasswordRequestSchema = z.object({ password: passwordSchema });
+export type SetUserPasswordRequest = z.infer<typeof setUserPasswordRequestSchema>;
+
+/** Body of `PUT /api/users/:id/access`: remove or give back someone's access. */
+export const setUserAccessRequestSchema = z.object({ active: z.boolean() });
+export type SetUserAccessRequest = z.infer<typeof setUserAccessRequestSchema>;
+
+/** The "Change my password" form (sent to Better Auth's /api/auth/change-password). */
+export const changePasswordFormSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password.'),
+    newPassword: passwordSchema,
+    repeatPassword: z.string(),
+  })
+  .refine((form) => form.newPassword === form.repeatPassword, {
+    message: 'The two new passwords are not the same.',
+    path: ['repeatPassword'],
+  })
+  .refine((form) => form.newPassword !== form.currentPassword, {
+    message: 'Choose a new password that is different from the current one.',
+    path: ['newPassword'],
+  });
+export type ChangePasswordForm = z.infer<typeof changePasswordFormSchema>;
 
 /** `GET /api/me` — the signed-in user and their company. */
 export const currentUserSchema = z.object({

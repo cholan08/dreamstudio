@@ -562,3 +562,19 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - Target = the live view's average colour (not neutral grey), so intended moods stay; red / blue stay within ½–2× of green; brightness unchanged (auto brightness does that).
 - Deployed 2026-12-11 (`5226375`); the live Photoreal window shows the option. The live site already sends gzip (main JS 2.6 MB → 0.8 MB), so no compression work is needed.
+
+## 2026-12-11 — Production security
+
+**Created**
+
+- `apps/server/src/common/security.ts` (headers, cross-site check, closed admin paths, client address, hosting check) and `common/rate-limit.ts` (`@nestjs/throttler` 6.8.0, per-user tracker, limits); wired in `main.ts` (`protect`), `AuthModule` (guard after `AuthGuard`), `AppModule`; `@Throttle` on imports, images, videos, AI routes, setup, user changes; health not limited.
+- Better Auth: explicit 7-day sessions with daily extension, rate limit always on, 128-character password limit, clear message for removed access.
+- Users: `PUT /api/users/:id/password`, `PUT /api/users/:id/access`, `active` in the list; `AuthGuard` refuses removed users. Client: "Change my password" window (key button), Users page buttons.
+- Tests: `apps/server/test/security.test.ts` (13). Live check against the local server: 47 checks with temporary companies (deleted); screens checked in headless Chrome.
+
+**Decisions**
+
+- No JWT / refresh tokens: server sessions in an httpOnly cookie stay (can be ended at once).
+- Better Auth's `/api/auth/admin/*` web endpoints closed for good (they span all companies).
+- Rate limits count per signed-in user, otherwise per address.
+- Library notices (cross-spawn, effect, minimatch) not reachable by users; fixed versions too new — recheck after 2026-12-14.

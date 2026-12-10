@@ -31,14 +31,36 @@ export function createAuth(prisma: PrismaService) {
       enabled: true,
       disableSignUp: true,
       minPasswordLength: 8,
+      maxPasswordLength: 128,
     },
+    // Sign-in = a session in our database, sent as an httpOnly, Secure (on HTTPS) cookie. No
+    // tokens in the browser, so no refresh token: the session itself is extended (at most once
+    // a day) while it is used, ends after 7 days without use, and can be ended any time from the
+    // server (sign out, new password, access removed).
+    session: {
+      expiresIn: 7 * 24 * 60 * 60,
+      updateAge: 24 * 60 * 60,
+    },
+    // Sign-in limits (3 tries per 10 s per address on /sign-in and /change-password). Better
+    // Auth turns them on only with NODE_ENV=production — always on here.
+    rateLimit: { enabled: true },
     // Client IP for sign-in rate limiting. Railway's proxy sets X-Real-IP to the visitor's address;
     // its X-Forwarded-For holds several addresses, which Better Auth will not trust on its own.
     // Without this, all visitors share one rate-limit bucket ("too many requests" for everyone).
     advanced: {
       ipAddress: { ipAddressHeaders: ['x-real-ip', 'x-forwarded-for'] },
     },
-    plugins: [admin({ ac: accessControl, roles, defaultRole: 'designer', adminRoles: ['admin'] })],
+    // Roles + server-side user creation. Its web endpoints (/api/auth/admin/…) are closed in
+    // main.ts (they are not limited to one company); "banned" = access removed by an admin.
+    plugins: [
+      admin({
+        ac: accessControl,
+        roles,
+        defaultRole: 'designer',
+        adminRoles: ['admin'],
+        bannedUserMessage: 'Your access was removed. Please ask an admin of your company.',
+      }),
+    ],
   });
 }
 

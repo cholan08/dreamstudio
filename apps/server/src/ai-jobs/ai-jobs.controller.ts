@@ -1,4 +1,5 @@
 import { Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   aiFeatureSchema,
   type AiFeature,
@@ -7,6 +8,7 @@ import {
 } from '@dreamstudio/shared';
 import { CurrentUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { RATE_LIMITS } from '../common/rate-limit';
 import { AiJobsService } from './ai-jobs.service';
 
 /** Longer AI tasks: 4K upscaling (Step C). */
@@ -15,6 +17,7 @@ export class AiJobsController {
   constructor(private readonly jobs: AiJobsService) {}
 
   /** `POST /api/renders/:id/upscale` — starts a 4K copy of a saved image (costs money). */
+  @Throttle({ default: RATE_LIMITS.aiUpscale })
   @Post('renders/:id/upscale')
   upscale(
     @CurrentUser() user: CurrentUserData,

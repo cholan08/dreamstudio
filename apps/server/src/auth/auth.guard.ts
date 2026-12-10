@@ -33,10 +33,14 @@ export class AuthGuard implements CanActivate {
     // Company and role come from our database, never from the client.
     const record = await this.prisma.user.findUnique({
       where: { id: result.user.id },
-      select: { role: true, companyId: true, company: { select: { name: true } } },
+      select: { role: true, banned: true, companyId: true, company: { select: { name: true } } },
     });
     if (!record?.companyId || !record.company) {
       throw new ForbiddenException('Your account is not linked to a company. Ask an admin.');
+    }
+    // Removing access also ends the sessions; this catches any request still on its way.
+    if (record.banned) {
+      throw new ForbiddenException('Your access was removed. Please ask an admin of your company.');
     }
     request.user = {
       id: result.user.id,

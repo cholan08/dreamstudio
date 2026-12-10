@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useMatch, useNavigate, useOutletContext } from 'react-router';
 import {
   Armchair,
   Building2,
   FolderKanban,
+  KeyRound,
   Layers,
   LogOut,
   Users,
@@ -13,6 +14,7 @@ import {
 import type { CurrentUser } from '@dreamstudio/shared';
 import { companyLogoUrl, useCompany } from '../api/company';
 import { useMe, useSetupStatus } from '../api/session';
+import { ChangePasswordDialog } from '../features/account/ChangePasswordDialog';
 import { authClient } from '../lib/auth-client';
 import { applyBrandTheme, brandTheme } from '../lib/brandTheme';
 import { ServerStatus } from './ServerStatus';
@@ -81,6 +83,7 @@ export function AppLayout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const inEditor = Boolean(useMatch('/projects/:projectId'));
+  const [changingPassword, setChangingPassword] = useState(false);
 
   // Branding is data: the accent colour comes from the Company page.
   const brandColor = company.data?.brandColor;
@@ -181,10 +184,16 @@ export function AppLayout() {
               <span className="block text-sm font-medium text-neutral-900">{user.name}</span>
               <span className="block text-[11px] text-neutral-500 capitalize">{user.role}</span>
             </span>
+            <IconButton
+              icon={KeyRound}
+              label="Change my password"
+              onClick={() => setChangingPassword(true)}
+            />
             <IconButton icon={LogOut} label="Sign out" onClick={signOut} />
           </div>
         </div>
       </header>
+      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
       <div className="min-h-0 flex-1">
         <Outlet context={user} />
       </div>

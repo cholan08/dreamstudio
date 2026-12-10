@@ -14,6 +14,7 @@ import {
   UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import {
   MAX_RENDER_FILE_BYTES,
@@ -27,6 +28,7 @@ import type { Response } from 'express';
 import type { ZodType } from 'zod';
 import { CurrentUser } from '../auth/decorators';
 import { parseRangeHeader } from '../storage/byte-range';
+import { RATE_LIMITS } from '../common/rate-limit';
 import { RendersService } from './renders.service';
 
 const upload = (maxBytes: number) =>
@@ -72,6 +74,7 @@ export class RendersController {
   }
 
   /** `POST /api/imports/:importId/renders` — save an image (multipart: data, file, thumbnail). */
+  @Throttle({ default: RATE_LIMITS.image })
   @Post('imports/:importId/renders')
   @UseInterceptors(upload(MAX_RENDER_FILE_BYTES))
   create(
@@ -90,6 +93,7 @@ export class RendersController {
   }
 
   /** `POST /api/imports/:importId/videos` — save an MP4 (multipart: data, file, thumbnail). */
+  @Throttle({ default: RATE_LIMITS.video })
   @Post('imports/:importId/videos')
   @UseInterceptors(upload(MAX_VIDEO_FILE_BYTES))
   createVideo(

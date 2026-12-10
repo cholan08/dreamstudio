@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
+import { throttlerOptions } from './common/rate-limit';
 import { AiModule } from './ai/ai.module';
 import { AiAssistantModule } from './ai-assistant/ai-assistant.module';
 import { AiJobsModule } from './ai-jobs/ai-jobs.module';
@@ -22,6 +24,9 @@ import { UsersModule } from './users/users.module';
   imports: [
     // Sentry (does nothing when SENTRY_DSN is not set — see instrument.ts).
     SentryModule.forRoot(),
+    // Rate limits (guard in AuthModule, limits in common/rate-limit.ts). Async: read when the
+    // app starts, after main.ts has loaded .env.
+    ThrottlerModule.forRootAsync({ useFactory: () => throttlerOptions() }),
     PrismaModule,
     AuthModule,
     HealthModule,

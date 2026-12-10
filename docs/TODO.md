@@ -80,7 +80,10 @@
 - [ ] **You:** open a project on the live site (3D model, image, video — skip around); after a few days without problems, remove the Railway Volume
 - [ ] **Code:** direct uploads to R2 (signed upload URL — big videos / imports not through server memory)
 - [ ] **Code + You:** separate **production database** branch in Neon (now `staging`); backups / restore tested
-- [ ] **Code:** "Change my password" for users
+- [x] **Code:** "Change my password" for users; admins: New password + Remove / give back access (2026-12-11)
+- [x] **Code:** production security — API rate limits per user, security headers, cross-site check, Better Auth admin endpoints closed, hosting settings check (2026-12-11)
+- [ ] **Code:** recheck `pnpm audit --prod` after 2026-12-14 (cross-spawn / minimatch fixes then two weeks old; effect with a Prisma update)
+- [ ] **Code:** full Content-Security-Policy for scripts (test with WebGPU, workers, Sentry first)
 - [ ] **Code:** "Forgot password" (needs email sending — choose a mail service)
 - [x] gzip — already on: the live site sends main JS gzipped (2.6 MB → 0.8 MB, checked 2026-12-11)
 - [ ] **Code:** split the client bundle (main JS 2.6 MB) — only if first load feels slow
