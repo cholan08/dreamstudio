@@ -579,3 +579,15 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - Rate limits count per signed-in user, otherwise per address.
 - Library notices (cross-spawn, effect, minimatch) not reachable by users; fixed versions too new — recheck after 2026-12-14.
 - Deployed 2026-12-11 (`b3961f0`). Live check: security headers incl. HSTS, `/api/auth/admin/*` 404, cross-site change 403, sign-in limit 429 on the 4th try, no hosting-settings warnings at start, new screens in the live code.
+
+## 2026-12-11 — User guide and loading error
+
+**Created**
+
+- Fix: the "Loading the 3D model" box is drawn over the canvas (`EditorCanvas.tsx`; `loadProgress.ts` has a `loading` flag set by an invisible Suspense fallback). The old drei `<Html>` fallback logged a "removeChild" error on every project load. Checked in headless Chrome with a made-up DXF in a temporary company: old code 2 errors, new code 0.
+- User guide for designers and admins, published as a web page: https://claude.ai/artifact/2XsvTJGx8HJTyhoRbh3wmA (three screenshots of a made-up "Demo kitchen"; temporary company deleted).
+
+**Decisions**
+
+- The guide is a shareable page (no document connector here); the developer shares it or prints it to PDF. Screenshots only from made-up designs.
+- This network often drops the connection to the Neon dev database ("Can't reach database server"); scripts retry. Not seen on Railway.

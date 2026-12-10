@@ -95,7 +95,8 @@
 
 ## 7. Client testing and launch (M8)
 
-- [ ] **Code:** short user guide for designers (import, materials, lighting, present, images, videos)
+- [x] **Code:** short user guide for designers (2026-12-11): https://claude.ai/artifact/2XsvTJGx8HJTyhoRbh3wmA
+- [ ] **You:** read the guide, then share it with the client (Share menu) or print it to PDF
 - [ ] **You:** give the client accounts; one live demo / training session
 - [ ] **Client:** test period with real projects (1–2 weeks)
 - [ ] **Code:** fix everything from their feedback
