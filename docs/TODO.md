@@ -18,7 +18,7 @@
 - [x] **You:** buy Cloudflare R2 (10 GB, 2026-12-10)
 - [x] **You:** R2 buckets `dreamstudio-dev` + `dreamstudio-prod` (location Asia-Pacific) and one API token per bucket (Object Read & Write) → `R2_*` lines in `apps/server/.env` (dev bucket) and Railway (prod bucket)
 - [ ] **You:** install the **Railway GitHub App** on `cholan08/dreamstudio` (https://github.com/apps/railway-app) so merges deploy by themselves
-- [ ] **You / Code:** deploy PR #10 (4K upscaling) — `railway redeploy --from-source -y` until auto-deploy works
+- [x] **You / Code:** deploy PR #10 (4K upscaling) — deployed 2026-12-10 with R2 code + outside view — `railway redeploy --from-source -y` until auto-deploy works
 - [ ] **You:** update Node.js to the latest 24.x (24.15+)
 - [ ] **Code:** delete merged branches (local + GitHub): `feat/ai-foundation`, `feat/ai-assistant`, `feat/ai-upscale`, `workspace-v2`, `redesign`, `railway-hosting`, `feat/sentry`, `fix/*`, `docs/*`
 

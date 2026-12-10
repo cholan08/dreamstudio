@@ -536,3 +536,4 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - R2 is switched on only by `STORAGE_DRIVER=r2`, so files can be copied before the switch.
 - Two buckets: `dreamstudio-dev` (local) and `dreamstudio-prod` (Railway), location Asia-Pacific, one token per bucket.
 - The browser still reads files through the API (login checked); direct uploads to R2 come later.
+- Deployed 2026-12-10 (commits `f28cb14`, `310c36e`, `b2634be`; includes Step C 4K upscaling). Live site still uses the volume (`Files: disk (/data)`); no pending migrations.
