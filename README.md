@@ -1,6 +1,6 @@
-# DreamStudio
+# Lov-it
 
-Web-based 3D presentation app for an interior / cabinet design company. _(Working name.)_
+Web-based 3D presentation app for an interior / cabinet design company. Product name **Lov-it** since 2026-12-12; code, packages and hosting still use the old working name `dreamstudio`.
 
 - What we're building: [docs/PRODUCT.md](docs/PRODUCT.md)
 - How it's built: [docs/TECH-STACK.md](docs/TECH-STACK.md)

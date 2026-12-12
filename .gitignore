@@ -19,6 +19,10 @@ coverage/
 samples/
 dummy/
 
+# Client's brand kit (source files + brand presentation; the repo is public). The files the app
+# uses are copied into apps/client (public/ icons, components/LovitLogo.tsx).
+Lov-it-final-navy/
+
 # Local file storage of the server (uploaded designs + converted models) — confidential
 .data/
 

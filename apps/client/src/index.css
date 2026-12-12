@@ -1,30 +1,56 @@
 @import 'tailwindcss';
 
 /*
- * Design foundation.
- * - Accent = the company's brand colour (Company page), set at runtime on <html> by AppLayout
- *   (`--color-accent`, `--color-accent-fg`); the values below are the fallback.
+ * Design foundation — the Lov-it product identity (brand kit: `Lov-it-final-navy/`).
+ * - Blueprint Navy = actions and selection (`accent`); Ink Navy = text; Signal Coral only in
+ *   the logo (the brand keeps it for the module and the dot). Company colours are not used for
+ *   the app itself — they belong on the company's images and videos (Company page).
+ * - Neutrals are the brand's cool navy greys (Concrete, Graphite, Ink, Night); page ground is Paper.
  * - Light pages; the 3D editor is dark via `.theme-dark`, which re-maps the neutral scale, so
  *   every editor panel, toolbar and dialog turns dark without its own dark styles.
+ * - Typeface: Manrope (SIL OFL), fallback Segoe UI, as the brand guide asks.
  */
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Manrope Variable', 'Segoe UI', ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  --color-accent: #2563eb;
+  /* Brand palette (colour/tokens.css of the brand kit). */
+  --color-brand-navy: #1e4089; /* Blueprint Navy — primary: walls, actions, selection */
+  --color-brand-ink: #14213d; /* Ink Navy — wordmark and text */
+  --color-brand-coral: #e8483f; /* Signal Coral — the module only (~5 % of a layout) */
+  --color-brand-navy-on-dark: #6b83ba; /* Blue for dark interfaces */
+  --color-brand-drafting: #8ea2f0;
+  --color-brand-mist: #dde3fa;
+  --color-brand-paper: #f4f3ef;
+  --color-brand-night: #0c1224;
+
+  --color-accent: #1e4089;
   --color-accent-fg: #ffffff;
   --color-accent-soft: color-mix(in oklab, var(--color-accent) 12%, transparent);
 
-  /* Page background (light) — panels stay white. */
-  --color-canvas: #f4f5f7;
+  /* Navy-tinted greys, same lightness steps as Tailwind's neutral (contrast stays the same). */
+  --color-neutral-50: #f8f9fb;
+  --color-neutral-100: #f1f3f7;
+  --color-neutral-200: #e3e6ed;
+  --color-neutral-300: #c9cbd1; /* Concrete */
+  --color-neutral-400: #9a9fae;
+  --color-neutral-500: #6b7183;
+  --color-neutral-600: #5b6172; /* Graphite */
+  --color-neutral-700: #3d4558;
+  --color-neutral-800: #252d42;
+  --color-neutral-900: #14213d; /* Ink Navy */
+  --color-neutral-950: #0c1224; /* Night */
+
+  /* Page background (light, Paper) — panels stay white. */
+  --color-canvas: #f4f3ef;
 
   /*
    * Always light, also inside `.theme-dark` (which turns `white` into the dark panel colour):
    * text and lines on dark overlays over the 3D view (present mode, badges, switch knobs).
    */
-  --color-on-dark: #f6f6f8;
+  --color-on-dark: #f6f7fb;
 
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
-  --shadow-pop: 0 10px 30px -10px rgb(16 24 40 / 0.25), 0 4px 10px -4px rgb(16 24 40 / 0.1);
+  --shadow-card: 0 1px 2px rgb(12 18 36 / 0.04), 0 1px 3px rgb(12 18 36 / 0.06);
+  --shadow-pop: 0 10px 30px -10px rgb(12 18 36 / 0.25), 0 4px 10px -4px rgb(12 18 36 / 0.1);
 }
 
 html,
@@ -40,7 +66,6 @@ body {
   color: var(--color-neutral-900);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: 'cv11', 'ss01';
 }
 
 ::selection {
@@ -96,22 +121,23 @@ input[type='file']::file-selector-button:hover {
 .theme-dark {
   color-scheme: dark;
 
-  --color-white: #17181c;
-  --color-neutral-50: #1d1e23;
-  --color-neutral-100: #24262c;
-  --color-neutral-200: #2e3037;
-  --color-neutral-300: #3c3f47;
-  --color-neutral-400: #5f636d;
-  --color-neutral-500: #8a8e98;
-  --color-neutral-600: #a6a9b2;
-  --color-neutral-700: #c3c5cc;
-  --color-neutral-800: #dadbe0;
-  --color-neutral-900: #ececf0;
-  --color-neutral-950: #f6f6f8;
+  /* Night navy panels (brand: Night #0C1224 is the dark-interface ground). */
+  --color-white: #10172b;
+  --color-neutral-50: #151d33;
+  --color-neutral-100: #1b243c;
+  --color-neutral-200: #252f49;
+  --color-neutral-300: #333e5a;
+  --color-neutral-400: #545f7b;
+  --color-neutral-500: #838ca5;
+  --color-neutral-600: #a1a9be;
+  --color-neutral-700: #bfc5d5;
+  --color-neutral-800: #d8dce7;
+  --color-neutral-900: #ebeef5;
+  --color-neutral-950: #f6f7fb;
 
   /* Tinted notices on dark. */
-  --color-blue-50: color-mix(in oklab, var(--color-accent) 18%, #17181c);
-  --color-blue-900: #c9dcff;
+  --color-blue-50: color-mix(in oklab, var(--color-accent) 18%, #10172b);
+  --color-blue-900: #dde3fa;
   --color-emerald-50: #10261d;
   --color-emerald-800: #8fe3bd;
   --color-emerald-900: #b4f0d3;
@@ -122,14 +148,17 @@ input[type='file']::file-selector-button:hover {
   --color-red-50: #2a1616;
   --color-red-200: #5b2323;
 
-  --color-canvas: #0f1013;
+  --color-canvas: #090e1c;
   --color-accent-soft: color-mix(in oklab, var(--color-accent) 22%, transparent);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.6);
 
   background: var(--color-canvas);
   color: var(--color-neutral-900);
-  /* Use the brighter accent variant on dark (set by AppLayout). */
-  --color-accent: var(--accent-on-dark, #4d8dff);
-  --color-accent-fg: var(--accent-fg-on-dark, #ffffff);
+  /*
+   * The brand's blue for dark interfaces, with Night text on it (4.9 : 1). Blueprint Navy
+   * itself is too dark to read on Night.
+   */
+  --color-accent: #6b83ba;
+  --color-accent-fg: #0c1224;
 }

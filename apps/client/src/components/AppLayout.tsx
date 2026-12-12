@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Navigate, NavLink, Outlet, useMatch, useNavigate, useOutletContext } from 'react-router';
 import {
   Armchair,
@@ -16,7 +16,7 @@ import { companyLogoUrl, useCompany } from '../api/company';
 import { useMe, useSetupStatus } from '../api/session';
 import { ChangePasswordDialog } from '../features/account/ChangePasswordDialog';
 import { authClient } from '../lib/auth-client';
-import { applyBrandTheme, brandTheme } from '../lib/brandTheme';
+import { LovitLogo } from './LovitLogo';
 import { ServerStatus } from './ServerStatus';
 import { cx, IconButton, Spinner } from './ui';
 
@@ -27,7 +27,8 @@ export function useCurrentUser(): CurrentUser {
 
 function Message({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-full items-center justify-center p-6 text-sm text-neutral-500">
+    <div className="flex h-full flex-col items-center justify-center gap-6 p-6 text-sm text-neutral-500">
+      <LovitLogo variant="symbol" className="h-12" />
       {children}
     </div>
   );
@@ -73,7 +74,8 @@ const initials = (name: string) =>
 
 /**
  * Every signed-in page: sends visitors to setup or sign-in first, then shows the top bar and
- * the current page. Applies the company's brand colour; the project editor is dark.
+ * the current page. The app wears the Lov-it identity; the company's logo and name sit beside
+ * it (the company's colour is for its images and videos). The project editor is dark.
  */
 export function AppLayout() {
   const { data: session, isPending } = authClient.useSession();
@@ -84,12 +86,6 @@ export function AppLayout() {
   const navigate = useNavigate();
   const inEditor = Boolean(useMatch('/projects/:projectId'));
   const [changingPassword, setChangingPassword] = useState(false);
-
-  // Branding is data: the accent colour comes from the Company page.
-  const brandColor = company.data?.brandColor;
-  useEffect(() => {
-    applyBrandTheme(brandTheme(brandColor));
-  }, [brandColor]);
 
   const signOut = async () => {
     await authClient.signOut();
@@ -142,25 +138,25 @@ export function AppLayout() {
   return (
     <div className="flex h-full flex-col bg-canvas">
       <header className="flex h-14 shrink-0 items-center gap-4 border-b border-neutral-200 bg-white px-3 sm:px-5">
-        <NavLink to="/" className="flex min-w-0 items-center gap-2.5">
-          {logo ? (
-            <img src={logo} alt="" className="h-8 max-w-28 object-contain" />
-          ) : (
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-sm font-bold text-accent-fg">
-              {companyName.slice(0, 1).toUpperCase()}
-            </span>
-          )}
-          <span className="hidden min-w-0 leading-tight sm:block">
-            <span className="block truncate text-sm font-semibold text-neutral-900">
-              {companyName}
-            </span>
-            <span className="block text-[11px] font-medium tracking-wide text-neutral-500">
-              DreamStudio
-            </span>
-          </span>
+        <NavLink to="/" title="Projects" className="flex shrink-0 items-center">
+          {/* Primary logo needs ≥ 96 px of width; on narrow screens the symbol alone. */}
+          <LovitLogo className="hidden h-6 sm:block" />
+          <LovitLogo variant="symbol" compact className="h-7 sm:hidden" />
         </NavLink>
 
-        <span className="mx-1 hidden h-6 w-px bg-neutral-200 sm:block" />
+        <span className="hidden h-6 w-px bg-neutral-200 sm:block" />
+
+        <span className="hidden min-w-0 items-center gap-2 sm:flex" title={companyName}>
+          {logo ? (
+            <img src={logo} alt={companyName} className="h-7 max-w-28 object-contain" />
+          ) : (
+            <span className="max-w-44 truncate text-sm font-semibold text-neutral-700">
+              {companyName}
+            </span>
+          )}
+        </span>
+
+        <span className="mx-1 hidden h-6 w-px bg-neutral-200 md:block" />
 
         <nav className="flex items-center gap-1">
           <NavItem to="/" end icon={FolderKanban} label="Projects" />

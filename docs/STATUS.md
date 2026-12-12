@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-10 (master to-do list: [TODO.md](TODO.md))
+**Last updated:** 2026-12-12 (master to-do list: [TODO.md](TODO.md))
 
 ## Where we are
 
@@ -101,6 +101,8 @@
 ## Next steps (in order)
 
 - **Master checklist for finishing the project: [TODO.md](TODO.md)** (2026-12-10). The items below give the details.
+
+- **Rebrand to Lov-it (2026-12-12, pushed to `main`):** from the client's brand kit `Lov-it-final-navy/` ("The Fit"; git-ignored — the repo is public). Browser tab **Lov-it** with the new favicon, app icons and web manifest; **Lov-it logo** on sign-in / setup (Night-navy panel with a drafting grid) and in the top bar (company logo or name beside it); logo symbol on the loading screen; font **Manrope**; **navy theme** (Blueprint Navy buttons and selection, navy-tinted greys, Paper page ground, Night-navy editor); project cards flat Mist instead of rainbow gradients. The app no longer recolours itself with the company's brand colour — that colour is now only for video intros / outros (Company page says so). Internal names (`@dreamstudio/*`, repo, Railway, R2, Sentry, domain `dreamstudio.xenoware.in`) unchanged. Checked: type-check, 195 client tests, screenshots in headless Chrome (sign-in wide + phone, projects, company, editor with Materials / Lighting; temporary company deleted). **Developer:** (1) restart `pnpm dev` (new package `@fontsource-variable/manrope`) and look through the app; (2) optional: new domain (e.g. `lovit…`) = DNS + Railway domain + `BETTER_AUTH_URL` / `CLIENT_ORIGIN`; (3) update the user guide page (name + screenshots); (4) the brand kit says the **trademark search is not done** — remind the client before launch.
 
 - **User guide for the client (2026-12-11):** https://claude.ai/artifact/2XsvTJGx8HJTyhoRbh3wmA — a web page for designers and admins (workspace picture with numbered parts, the job step by step, admin section, shortcuts, problem table). Not shared yet: the developer shares it from the page's **Share** menu or prints it to PDF. Screenshots show a made-up demo kitchen (never client designs). Update it when buttons or features change (publish to the same URL).
 

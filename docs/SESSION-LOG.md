@@ -592,3 +592,19 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - The guide is a shareable page (no document connector here); the developer shares it or prints it to PDF. Screenshots only from made-up designs.
 - This network often drops the connection to the Neon dev database ("Can't reach database server"); scripts retry. Not seen on Railway.
 - Deployed 2026-12-11 (`cd9d70c`, `2a6e718`): clean start (files on R2), new loading box in the live code.
+
+## 2026-12-12 — Rebrand to Lov-it
+
+**Created**
+
+- Product name **Lov-it** in the UI (tab title, sign-in / setup, top bar); `components/LovitLogo.tsx` (primary / symbol / wordmark, light / dark colourways, jointless symbol under 32 px) with the brand kit's exact SVG paths (checked by script).
+- `apps/client/public/`: `favicon.ico`, `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `site.webmanifest`; `index.html` links them, `theme-color` Blueprint Navy.
+- Theme (`index.css`): Manrope (`@fontsource-variable/manrope` 5.3.2, replaces Inter), accent Blueprint Navy `#1E4089` (dark editor `#6B83BA` + Night text), navy-tinted neutral scale, Paper page ground, Night-navy editor, `brand-*` colours. Sign-in panel on Night with a drafting grid; project cards flat Mist.
+- Removed `lib/brandTheme.ts` (+ test): the UI no longer follows the company's brand colour. Company page wording: the colour is for videos.
+- Brand kit folder `Lov-it-final-navy/` git-ignored. Docs: CLAUDE.md, README, PRODUCT, TECH-STACK (decisions), STATUS.
+
+**Decisions**
+
+- Rename only what users see; internal names (packages, repo, Railway, R2, Sentry, domain, browser-storage keys) keep `dreamstudio`.
+- The app's look is the fixed Lov-it identity; company branding (logo, name, colour) stays data and appears beside it and in the company's images / videos.
+- Signal Coral only inside the logo (brand rule); danger stays red.

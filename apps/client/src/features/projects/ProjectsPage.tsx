@@ -8,10 +8,16 @@ import { NewProjectForm } from './NewProjectForm';
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
-/** Soft colour per project (stable from its name), so cards are easy to tell apart. */
-const HUES = [210, 160, 30, 280, 340, 190, 50, 120];
-const hueFor = (name: string) =>
-  HUES[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % HUES.length]!;
+/**
+ * Card banner in the Lov-it look: flat Mist with a faint drafting grid (the brand uses one hue,
+ * flat colour, no gradients). Cards are told apart by name and initial.
+ */
+const BANNER = {
+  backgroundColor: 'color-mix(in oklab, var(--color-brand-mist) 70%, white)',
+  backgroundImage:
+    'linear-gradient(to right, rgb(30 64 137 / 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgb(30 64 137 / 0.06) 1px, transparent 1px)',
+  backgroundSize: '16px 16px',
+};
 
 /** Home page: all projects, newest activity first. */
 export function ProjectsPage() {
@@ -82,30 +88,20 @@ export function ProjectsPage() {
       {shown.length > 0 && (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((project) => {
-            const hue = hueFor(project.name);
             return (
               <li key={project.id}>
                 <Link
                   to={`/projects/${project.id}`}
                   className="group flex h-full flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-card transition hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-pop"
                 >
-                  <div
-                    className="relative flex h-28 items-end p-4"
-                    style={{
-                      background: `linear-gradient(135deg, hsl(${hue} 45% 92%), hsl(${hue + 25} 50% 84%))`,
-                    }}
-                  >
-                    <span
-                      className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/80 text-lg font-semibold shadow-sm backdrop-blur"
-                      style={{ color: `hsl(${hue} 45% 30%)` }}
-                    >
+                  <div className="relative flex h-28 items-end p-4" style={BANNER}>
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-lg font-bold text-brand-navy shadow-sm">
                       {project.name.slice(0, 1).toUpperCase()}
                     </span>
                     <Box
                       size={64}
                       strokeWidth={1}
-                      className="absolute top-3 right-3 opacity-20"
-                      style={{ color: `hsl(${hue} 45% 30%)` }}
+                      className="absolute top-3 right-3 text-brand-navy opacity-20"
                     />
                   </div>
                   <div className="flex flex-1 flex-col gap-3 p-4">

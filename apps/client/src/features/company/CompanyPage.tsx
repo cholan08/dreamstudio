@@ -20,7 +20,7 @@ export function CompanyPage({ me }: { me: CurrentUser }) {
       <PageHeader
         icon={Building2}
         title="Company"
-        description="Your brand in the app, photoreal images and videos: logo, colour, intro and outro"
+        description="Your brand on photoreal images and videos: logo, colour, intro and outro. Your logo and name also show in the top bar."
       />
       {isPending && <Spinner label="Loading…" />}
       {error && <p className="text-sm text-red-600">{error.message}</p>}
@@ -110,7 +110,12 @@ function CompanyForm({ company, canEdit }: { company: CompanySettings; canEdit: 
             onChange={(e) => set('name', e.target.value)}
           />
           <label className="block">
-            <span className="block text-xs font-medium text-neutral-700">Brand colour</span>
+            <span
+              className="block text-xs font-medium text-neutral-700"
+              title="Used for video intros and outros"
+            >
+              Brand colour (videos)
+            </span>
             <input
               type="color"
               value={form.brandColor}

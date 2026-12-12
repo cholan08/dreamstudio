@@ -1,10 +1,10 @@
-# DreamStudio — Product Brief
+# Lov-it — Product Brief
 
-_Working name. Approved 2026-11-30._
+_Approved 2026-11-30. Product name **Lov-it** since 2026-12-12 (client's brand kit "The Fit"; before: working name DreamStudio)._
 
 ## 1. What it is
 
-A **web-based 3D presentation app** for an interior / cabinet design company. Today the company uses Vortek Spaces to present designs to its customers. DreamStudio replaces that with the company's **own software** — its own name, code, design, and assets — running in a web browser.
+A **web-based 3D presentation app** for an interior / cabinet design company. Today the company uses Vortek Spaces to present designs to its customers. Lov-it replaces that with the company's **own software** — its own name, code, design, and assets — running in a web browser.
 
 ## 2. Who uses it
 
@@ -103,9 +103,10 @@ The company's logo, colours, video intro / outro, and watermark are stored as **
 
 ## 11. Open items
 
-| Item                                       | From               | When                |
-| ------------------------------------------ | ------------------ | ------------------- |
-| More sample projects                       | Client             | Expected 2026-11-30 |
-| Their most-used materials (to build first) | Client             | Before M3           |
-| Company logo and brand colours             | Client             | Before M7           |
-| Final product name                         | Developer / client | Before launch       |
+| Item                                                             | From               | When                |
+| ---------------------------------------------------------------- | ------------------ | ------------------- |
+| More sample projects                                             | Client             | Expected 2026-11-30 |
+| Their most-used materials (to build first)                       | Client             | Before M3           |
+| Company logo and brand colours                                   | Client             | Before M7           |
+| ~~Final product name~~ — **Lov-it** (2026-12-12)                 | Developer / client | Done                |
+| Trademark search for "Lov-it" + symbol (brand kit: not done yet) | Client             | Before launch       |
