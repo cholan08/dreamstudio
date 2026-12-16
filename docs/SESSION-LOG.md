@@ -687,3 +687,7 @@ Current state and next steps: [STATUS.md](STATUS.md).
 **Decisions**
 
 - Light is the default: same look as the other Lov-it pages and the brand (Paper, white, navy). Dark stays one click away.
+
+## 2026-12-17 — Deployed
+
+- Pushed `335eb9a`, `428c690`, `afda609`, `e06fd40` to `main`; deploy started by hand (`railway redeploy -s dreamstudio --from-source -y`) — SUCCESS. Live site checked: health OK, server starts with sharp, served code has Use it now, Make 4K with AI and the light editor.
