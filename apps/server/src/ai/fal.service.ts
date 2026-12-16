@@ -9,6 +9,9 @@ import { ApiError, createFalClient, ValidationError, type FalClient } from '@fal
 import * as Sentry from '@sentry/nestjs';
 import { UPSCALE_ENDPOINT } from '@dreamstudio/shared';
 
+/** Topaz model at fal ("precision" = faithful, non-generative). */
+export const UPSCALE_MODEL = 'High Fidelity V2';
+
 /** fal keeps uploaded and generated files this long, then deletes them (client images). */
 const FILE_LIFETIME = '1h' as const;
 
@@ -37,7 +40,7 @@ export class FalService {
   }
 
   /**
-   * Queues a 4K upscale (non-generative, CGI model for rendered images); returns fal's request id.
+   * Queues a 4K upscale (non-generative, High Fidelity model); returns fal's request id.
    * Always PNG back: fal's JPEG has no quality setting, so we encode the final file once ourselves.
    */
   async submitUpscale(imageUrl: string, factor: number): Promise<string> {
@@ -45,7 +48,11 @@ export class FalService {
       const queued = await this.getClient().queue.submit(UPSCALE_ENDPOINT, {
         input: {
           image_url: imageUrl,
-          model: 'CGI',
+          // Chosen by a side-by-side test against a real 4K render (2026-12-17): closest to it
+          // and sharp, nothing invented ("Standard V2" doubled tile lines). Our renders are
+          // already noise-free, so the upscaler's own smoothing is off.
+          model: UPSCALE_MODEL,
+          denoise: 0,
           upscale_factor: Math.round(factor * 1000) / 1000,
           output_format: 'png',
           // Faces would be re-drawn; a design image must stay exactly as rendered.

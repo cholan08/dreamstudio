@@ -670,9 +670,9 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - Photoreal window → **Make 4K with AI** now sends the image **without the logo** as lossless PNG plus the **logo layer at 4K** (`renderOutput.ts` `logoLayer`, `copyCanvas`; `UpscaleOffer` `cleanCopy`; `useStartUpscale` sends multipart).
 - Server: `POST /api/renders/:id/upscale` takes optional `source` / `overlay` PNG files (sizes checked); fal returns **PNG**; `ai-jobs/upscale-image.ts` (`finishUpscaledImage`, `pngSize`, with **sharp** 0.35.6) fits the exact size, lays the logo on, and encodes once (JPEG q92 4:4:4 or PNG). The logo layer is stored at `ai-jobs/<uuid>/overlay.png` until the job ends.
-- Tests: 3 new server tests (77 server, 219 client, 30 importer); type-check and client build pass. Checked with a temporary company (deleted): wrong files are refused with clear messages; the real Photoreal window sends the clean PNG + logo layer. Not yet run through fal: the local `FAL_KEY` is revoked.
+- Tests: 3 new server tests (77 server, 219 client, 30 importer); type-check and client build pass. Checked with a temporary company (deleted): wrong files are refused with clear messages; the real Photoreal window sends the clean PNG + logo layer. Run through fal with the new key (see Decisions).
 
 **Decisions**
 
 - The final 4K file is encoded by us, not by fal (fal's JPEG has no quality setting).
-- Model and noise-smoothing choice wait for a side-by-side test with a working fal key.
+- Upscaler model **High Fidelity V2**, noise smoothing off (`denoise: 0`): side-by-side test on a made-up kitchen against a real 4K render (CGI JPEG = today, CGI PNG, High Fidelity V2, Standard V2; about $0.32) — High Fidelity came closest and sharpest; Standard V2 invented detail. Full run in the app afterwards: 28 s, 3840 × 2160 JPEG 4:4:4, sharp logo (about $0.08).
