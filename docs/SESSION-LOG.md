@@ -639,3 +639,4 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - Photoreal images follow the live view's rules where they differ from physics: fixtures cast no shadows, the outside view shows only through openings, brightness matches the live view. Lights inside closed cabinets stay inside in photoreal images (correct; the live view leaks them).
 - Quick videos already match the live view (same renderer settings); not changed.
+- Deployed 2026-12-16: `92c94cb` + `7fb36e8` pushed to `main`; Railway did not start a deploy by itself, so it was started by hand (`railway redeploy -s dreamstudio --from-source -y`) — SUCCESS. Live site checked: health OK, served code has both fixes.
