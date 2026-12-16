@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadGatewayException,
   BadRequestException,
@@ -18,6 +19,7 @@ import { FalService } from '../ai/fal.service';
 import type { AiJob as AiJobRow, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RendersService } from '../renders/renders.service';
+import { StorageService } from '../storage/storage.service';
 import {
   CHECK_EVERY_MS,
   isFalFileUrl,
@@ -28,11 +30,22 @@ import {
   statusFromFal,
   toJobRecord,
 } from './jobs';
+import { finishUpscaledImage, pngSize } from './upscale-image';
 
 interface UpscaleInput {
   renderId: string;
   width: number;
   height: number;
+  /** File type of the saved 4K image (the original's). Missing on jobs from before 2026-12-17. */
+  format?: 'jpeg' | 'png';
+  /** The logo layer, laid on after upscaling (deleted when the job ends). */
+  overlayKey?: string;
+}
+
+/** Sent by the Photoreal window: the image without the logo (lossless) and the logo layer. */
+export interface UpscaleFiles {
+  source?: { buffer: Buffer };
+  overlay?: { buffer: Buffer };
 }
 
 /**
@@ -48,13 +61,41 @@ export class AiJobsService {
     private readonly budget: AiBudgetService,
     private readonly fal: FalService,
     private readonly renders: RendersService,
+    private readonly storage: StorageService,
   ) {}
 
-  /** Starts a 4K upscale of a saved image (costs money). One open job per image. */
-  async startUpscale(user: CurrentUser, renderId: string): Promise<AiJob> {
-    const { render, bytes } = await this.renders.readImage(user.companyId, renderId);
+  /**
+   * Starts a 4K upscale of a saved image (costs money). One open job per image. From the Photoreal
+   * window comes the image without the logo (lossless PNG, same size) and the logo layer at 4K:
+   * the AI then never sees the logo or JPEG blocks, and the logo is laid on sharp afterwards.
+   * Without them (Media panel) the saved file is used, logo and all.
+   */
+  async startUpscale(
+    user: CurrentUser,
+    renderId: string,
+    files: UpscaleFiles = {},
+  ): Promise<AiJob> {
+    const { render, bytes: saved } = await this.renders.readImage(user.companyId, renderId);
     const target = upscaleTarget(render.width, render.height);
     if (!target) throw new BadRequestException('This image is already 4K.');
+    const settings = render.settings as { watermark?: boolean } | null;
+    const source = files.source?.buffer ?? null;
+    const overlay = files.overlay?.buffer ?? null;
+    if (source) {
+      const size = await pngSize(source);
+      if (!size || size.width !== render.width || size.height !== render.height) {
+        throw new BadRequestException('The clean copy does not match the image.');
+      }
+      if (settings?.watermark && !overlay) {
+        throw new BadRequestException('The logo layer is missing.');
+      }
+    }
+    if (overlay) {
+      const size = await pngSize(overlay);
+      if (!source || !size || size.width !== target.width || size.height !== target.height) {
+        throw new BadRequestException('The logo layer does not match the 4K size.');
+      }
+    }
 
     const running = await this.prisma.aiJob.findFirst({
       where: {
@@ -69,15 +110,25 @@ export class AiJobsService {
     await this.budget.assertCanSpend(user.companyId, 'images');
     const started = Date.now();
     const format = render.format === 'png' ? 'png' : 'jpeg';
+    const overlayKey = overlay ? `ai-jobs/${randomUUID()}/overlay.png` : undefined;
     let requestId: string;
     try {
-      const url = await this.fal.uploadImage(bytes, format === 'png' ? 'image/png' : 'image/jpeg');
-      requestId = await this.fal.submitUpscale(url, target.factor, format);
+      const upload = source ?? saved;
+      const type = source || format === 'png' ? 'image/png' : 'image/jpeg';
+      const url = await this.fal.uploadImage(upload, type);
+      requestId = await this.fal.submitUpscale(url, target.factor);
+      if (overlay && overlayKey) await this.storage.put(overlayKey, overlay);
     } catch (error) {
       await this.record(user.companyId, user.id, 0, 'ERROR', started, renderId);
       throw error;
     }
-    const input: UpscaleInput = { renderId, width: target.width, height: target.height };
+    const input: UpscaleInput = {
+      renderId,
+      width: target.width,
+      height: target.height,
+      format,
+      overlayKey,
+    };
     const job = await this.prisma.aiJob.create({
       data: {
         companyId: user.companyId,
@@ -160,8 +211,16 @@ export class AiJobsService {
       return this.fail(job, message, 0);
     }
     try {
-      const bytes = await this.download(url);
+      const downloaded = await this.download(url);
       const { render, thumbnail } = await this.renders.readImage(job.companyId, input.renderId);
+      const overlay = input.overlayKey ? await this.readAll(input.overlayKey) : null;
+      if (input.overlayKey && !overlay) throw new Error('The logo layer is missing.');
+      const bytes = await finishUpscaledImage(downloaded, {
+        width: input.width,
+        height: input.height,
+        format: input.format ?? (render.format === 'png' ? 'png' : 'jpeg'),
+        overlay,
+      });
       const saved = await this.renders.storeDerived(
         render,
         job.userId,
@@ -177,6 +236,7 @@ export class AiJobsService {
           finishedAt: new Date(),
         },
       });
+      await this.removeOverlay(input);
       await this.record(
         job.companyId,
         job.userId,
@@ -205,11 +265,30 @@ export class AiJobsService {
     return bytes;
   }
 
+  /** Deletes a job's logo layer (it is only needed until the 4K image is saved). */
+  private async removeOverlay(input: UpscaleInput): Promise<void> {
+    if (!input.overlayKey) return;
+    try {
+      await this.storage.remove(input.overlayKey);
+    } catch {
+      this.logger.warn('Could not delete a logo layer of an AI job.');
+    }
+  }
+
+  private async readAll(key: string): Promise<Buffer | null> {
+    const file = await this.storage.openStream(key);
+    if (!file) return null;
+    const chunks: Buffer[] = [];
+    for await (const chunk of file.stream) chunks.push(Buffer.from(chunk as Uint8Array));
+    return Buffer.concat(chunks);
+  }
+
   private async fail(job: AiJobRow, message: string, costUsd: number): Promise<AiJobRow> {
     const failed = await this.prisma.aiJob.update({
       where: { id: job.id },
       data: { status: 'FAILED', error: message, finishedAt: new Date() },
     });
+    await this.removeOverlay(job.input as unknown as UpscaleInput);
     await this.record(
       job.companyId,
       job.userId,

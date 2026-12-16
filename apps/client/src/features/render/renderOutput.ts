@@ -41,6 +41,27 @@ export function drawWatermark(
   context.restore();
 }
 
+/**
+ * The company mark alone on a transparent image of the given size (PNG), placed exactly as
+ * `drawWatermark` places it. Laid on a 4K AI copy after upscaling, so the logo stays sharp.
+ */
+export function logoLayer(width: number, height: number, mark: WatermarkMark): Promise<Blob> {
+  const layer = document.createElement('canvas');
+  layer.width = width;
+  layer.height = height;
+  drawWatermark(layer, mark);
+  return canvasToBlob(layer, 'png');
+}
+
+/** A copy of a canvas (e.g. the image before the logo goes on). */
+export function copyCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
+  const copy = document.createElement('canvas');
+  copy.width = source.width;
+  copy.height = source.height;
+  copy.getContext('2d')?.drawImage(source, 0, 0);
+  return copy;
+}
+
 export function canvasToBlob(
   canvas: HTMLCanvasElement,
   format: RenderFormat,

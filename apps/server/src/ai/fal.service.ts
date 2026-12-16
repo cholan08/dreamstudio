@@ -36,15 +36,18 @@ export class FalService {
     }
   }
 
-  /** Queues a 4K upscale (non-generative, CGI model for rendered images); returns fal's request id. */
-  async submitUpscale(imageUrl: string, factor: number, format: 'jpeg' | 'png'): Promise<string> {
+  /**
+   * Queues a 4K upscale (non-generative, CGI model for rendered images); returns fal's request id.
+   * Always PNG back: fal's JPEG has no quality setting, so we encode the final file once ourselves.
+   */
+  async submitUpscale(imageUrl: string, factor: number): Promise<string> {
     try {
       const queued = await this.getClient().queue.submit(UPSCALE_ENDPOINT, {
         input: {
           image_url: imageUrl,
           model: 'CGI',
           upscale_factor: Math.round(factor * 1000) / 1000,
-          output_format: format,
+          output_format: 'png',
           // Faces would be re-drawn; a design image must stay exactly as rendered.
           face_enhancement: false,
         },

@@ -121,14 +121,28 @@ export function useAiJobs(feature: AiFeature, enabled = true) {
   });
 }
 
+export interface StartUpscaleInput {
+  renderId: string;
+  /** From the Photoreal window: the image without the logo (PNG) and the logo layer at 4K (PNG). */
+  clean?: { source: Blob; overlay: Blob | null };
+}
+
 /** Starts a 4K copy of a saved image (costs a few cents). */
 export function useStartUpscale() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (renderId: string) =>
-      requestJson(`/renders/${encodeURIComponent(renderId)}/upscale`, aiJobSchema, {
+    mutationFn: ({ renderId, clean }: StartUpscaleInput) => {
+      let body: FormData | undefined;
+      if (clean) {
+        body = new FormData();
+        body.append('source', clean.source, 'source.png');
+        if (clean.overlay) body.append('overlay', clean.overlay, 'overlay.png');
+      }
+      return requestJson(`/renders/${encodeURIComponent(renderId)}/upscale`, aiJobSchema, {
         method: 'POST',
-      }),
+        body,
+      });
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: aiJobsKey('UPSCALE') }),
     onSettled: () => refreshAiUse(queryClient),
   });

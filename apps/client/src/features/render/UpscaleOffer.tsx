@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
 import { isOpenAiJob, upscaleCostUsd, upscaleTarget, type RenderRecord } from '@dreamstudio/shared';
@@ -11,7 +11,18 @@ import { aiAvailability, formatUsd } from '../ai/availability';
  * Next to a finished HD / 2K image: make a 4K copy with AI (non-generative upscaling — the design
  * stays as rendered). The same job as the Media panel's 4K button; the original stays.
  */
-export function UpscaleOffer({ projectId, render }: { projectId: string; render: RenderRecord }) {
+export function UpscaleOffer({
+  projectId,
+  render,
+  cleanCopy,
+}: {
+  projectId: string;
+  render: RenderRecord;
+  /** The image without the logo + the logo layer (Photoreal window): a sharper 4K copy. */
+  cleanCopy?: () => Promise<{ source: Blob; overlay: Blob | null }>;
+}) {
+  const [preparing, setPreparing] = useState(false);
+  const [prepareError, setPrepareError] = useState<string | null>(null);
   const aiStatus = useAiStatus();
   const ai = aiAvailability(aiStatus.data, 'images');
   const jobs = useAiJobs('UPSCALE', ai.visible);
@@ -50,11 +61,29 @@ export function UpscaleOffer({ projectId, render }: { projectId: string; render:
     );
   }
 
-  if (upscale.isPending || (job && isOpenAiJob(job))) {
+  const start = async () => {
+    setPrepareError(null);
+    let clean: { source: Blob; overlay: Blob | null } | undefined;
+    if (cleanCopy) {
+      setPreparing(true);
+      try {
+        clean = await cleanCopy();
+      } catch {
+        setPrepareError('Could not prepare the image. Please try again.');
+        return;
+      } finally {
+        setPreparing(false);
+      }
+    }
+    upscale.mutate({ renderId: render.id, clean });
+  };
+
+  if (preparing || upscale.isPending || (job && isOpenAiJob(job))) {
     return <Spinner label="Making the 4K image with AI… usually a minute or two" />;
   }
 
-  const failed = upscale.error?.message ?? (job?.status === 'FAILED' ? job.error : null);
+  const failed =
+    prepareError ?? upscale.error?.message ?? (job?.status === 'FAILED' ? job.error : null);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -64,7 +93,7 @@ export function UpscaleOffer({ projectId, render }: { projectId: string; render:
           ai.disabledReason ??
           `Make a ${target.width} × ${target.height} copy with AI. The design stays exactly as rendered; the image is only enlarged and sharpened.`
         }
-        onClick={() => upscale.mutate(render.id)}
+        onClick={() => void start()}
       >
         {failed ? 'Try 4K again' : 'Make 4K with AI'} · about{' '}
         {formatUsd(upscaleCostUsd(target.width, target.height))}

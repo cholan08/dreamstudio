@@ -87,9 +87,12 @@ export function RendersPanel({ projectId, showEmpty }: { projectId: string; show
           'the image is only sharpened to the larger size. The original is kept.',
       )
     ) {
-      upscale.mutate(render.id, {
-        onError: (failure) => window.alert(failure.message),
-      });
+      upscale.mutate(
+        { renderId: render.id },
+        {
+          onError: (failure) => window.alert(failure.message),
+        },
+      );
     }
   };
 

@@ -663,3 +663,16 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - `render/renderLighting.ts`: the room light (soft panel standing in for the live view's sky light) now also goes under **false ceilings from the Ceiling tool**, not only under the design's own ceiling parts (category CEIL); boards only, not the cove's live-only strip. Before, a room closed by a Ceiling-tool ceiling on the **Day** mood (all lamps off) came out black in Walk view, even brightened ×16.
 - Tests: 3 new (`renderLighting.test.ts`). Checked in headless Chrome on the real GPU with a temporary company and a made-up room (deleted): without a window black → daylight (brightened ×1.8; brightness like the live view); with a window ×16 and about 4× darker than the live view → like the live view (×1.9).
+
+## 2026-12-17 — Sharper AI 4K images
+
+**Created**
+
+- Photoreal window → **Make 4K with AI** now sends the image **without the logo** as lossless PNG plus the **logo layer at 4K** (`renderOutput.ts` `logoLayer`, `copyCanvas`; `UpscaleOffer` `cleanCopy`; `useStartUpscale` sends multipart).
+- Server: `POST /api/renders/:id/upscale` takes optional `source` / `overlay` PNG files (sizes checked); fal returns **PNG**; `ai-jobs/upscale-image.ts` (`finishUpscaledImage`, `pngSize`, with **sharp** 0.35.6) fits the exact size, lays the logo on, and encodes once (JPEG q92 4:4:4 or PNG). The logo layer is stored at `ai-jobs/<uuid>/overlay.png` until the job ends.
+- Tests: 3 new server tests (77 server, 219 client, 30 importer); type-check and client build pass. Checked with a temporary company (deleted): wrong files are refused with clear messages; the real Photoreal window sends the clean PNG + logo layer. Not yet run through fal: the local `FAL_KEY` is revoked.
+
+**Decisions**
+
+- The final 4K file is encoded by us, not by fal (fal's JPEG has no quality setting).
+- Model and noise-smoothing choice wait for a side-by-side test with a working fal key.

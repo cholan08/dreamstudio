@@ -7,6 +7,7 @@ import {
   renderQualitySchema,
   renderShapeSchema,
   renderSizeSchema,
+  upscaleTarget,
   type CameraView,
   type RenderSettings,
 } from '@dreamstudio/shared';
@@ -29,6 +30,9 @@ import {
   formatDuration,
   makeThumbnail,
   renderFileName,
+  copyCanvas,
+  logoLayer,
+  type WatermarkMark,
 } from './renderOutput';
 import { UpscaleOffer } from './UpscaleOffer';
 
@@ -47,6 +51,8 @@ interface RenderResult {
   settings: RenderSettings;
   file: Blob;
   thumbnail: Blob;
+  /** HD / 2K only: the image before the logo, and the logo, for a sharp 4K AI copy. */
+  clean: { image: HTMLCanvasElement; mark: WatermarkMark | null } | null;
 }
 
 interface RenderDialogProps {
@@ -233,9 +239,12 @@ export function RenderDialog({
     setRendering(false);
     try {
       const seconds = (performance.now() - startedAt.current) / 1000;
+      const clean = upscaleTarget(width, height) ? copyCanvas(image) : null;
+      let mark: WatermarkMark | null = null;
       if (form.watermark) {
         const logo = company.data ? await loadCompanyLogo(company.data) : null;
-        drawWatermark(image, { text: company.data?.name ?? companyName, logo });
+        mark = { text: company.data?.name ?? companyName, logo };
+        drawWatermark(image, mark);
       }
       const file = await canvasToBlob(image, form.format);
       const thumbnail = await makeThumbnail(image);
@@ -267,6 +276,7 @@ export function RenderDialog({
         settings,
         file,
         thumbnail,
+        clean: clean ? { image: clean, mark } : null,
       };
       setResult(next);
       setPhase('done');
@@ -536,7 +546,13 @@ export function RenderDialog({
                 >
                   Download {RENDER_SIZES[result.settings.size].label}
                 </a>
-                {saveRender.data && <UpscaleOffer projectId={projectId} render={saveRender.data} />}
+                {saveRender.data && (
+                  <UpscaleOffer
+                    projectId={projectId}
+                    render={saveRender.data}
+                    cleanCopy={result.clean ? () => cleanCopy(result.clean!) : undefined}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => setPhase('settings')}
@@ -571,6 +587,20 @@ export function RenderDialog({
       </div>
     </div>
   );
+}
+
+/**
+ * For the 4K AI copy: the image without the logo (lossless) and the logo layer at 4K, so the AI
+ * never enlarges the logo or JPEG blocks.
+ */
+async function cleanCopy({
+  image,
+  mark,
+}: NonNullable<RenderResult['clean']>): Promise<{ source: Blob; overlay: Blob | null }> {
+  const target = upscaleTarget(image.width, image.height);
+  const source = await canvasToBlob(image, 'png');
+  const overlay = mark && target ? await logoLayer(target.width, target.height, mark) : null;
+  return { source, overlay };
 }
 
 const STAGE_LABELS: Record<RenderProgress['stage'], string> = {
