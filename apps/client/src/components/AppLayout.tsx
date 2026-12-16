@@ -16,6 +16,7 @@ import { companyLogoUrl, useCompany } from '../api/company';
 import { useMe, useSetupStatus } from '../api/session';
 import { ChangePasswordDialog } from '../features/account/ChangePasswordDialog';
 import { authClient } from '../lib/auth-client';
+import { useEditorTheme } from './editorTheme';
 import { LovitLogo } from './LovitLogo';
 import { ServerStatus } from './ServerStatus';
 import { cx, IconButton, Spinner } from './ui';
@@ -85,6 +86,7 @@ export function AppLayout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const inEditor = Boolean(useMatch('/projects/:projectId'));
+  const editorTheme = useEditorTheme();
   const [changingPassword, setChangingPassword] = useState(false);
 
   const signOut = async () => {
@@ -124,10 +126,11 @@ export function AppLayout() {
   const logo = company.data ? companyLogoUrl(company.data) : null;
   const companyName = company.data?.name ?? user.companyName;
 
-  // The 3D workspace has its own top bar (project, version, outputs) and uses the full height.
+  // The 3D workspace has its own top bar (project, version, outputs) and uses the full height;
+  // light like the other pages, or dark (sun / moon button in its top bar).
   if (inEditor) {
     return (
-      <div className="theme-dark flex h-full flex-col">
+      <div className={cx(editorTheme === 'dark' && 'theme-dark', 'flex h-full flex-col bg-canvas')}>
         <div className="min-h-0 flex-1">
           <Outlet context={user} />
         </div>

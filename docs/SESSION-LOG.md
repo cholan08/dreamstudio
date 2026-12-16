@@ -676,3 +676,14 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - The final 4K file is encoded by us, not by fal (fal's JPEG has no quality setting).
 - Upscaler model **High Fidelity V2**, noise smoothing off (`denoise: 0`): side-by-side test on a made-up kitchen against a real 4K render (CGI JPEG = today, CGI PNG, High Fidelity V2, Standard V2; about $0.32) — High Fidelity came closest and sharpest; Standard V2 invented detail. Full run in the app afterwards: 28 s, 3840 × 2160 JPEG 4:4:4, sharp logo (about $0.08).
+
+## 2026-12-17 — Light editor
+
+**Created**
+
+- `components/editorTheme.ts`: editor look light (default) or dark, remembered in the browser (`dreamstudio.editorTheme`); `AppLayout` adds `.theme-dark` only for dark; sun / moon button in `EditorTopBar` next to Undo / Redo.
+- Checked in the real app with a temporary company and a made-up room (deleted): workspace, drawers and the Photoreal window read well in light; switching back and forth works and is remembered.
+
+**Decisions**
+
+- Light is the default: same look as the other Lov-it pages and the brand (Paper, white, navy). Dark stays one click away.

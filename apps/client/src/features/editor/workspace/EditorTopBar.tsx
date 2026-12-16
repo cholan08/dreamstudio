@@ -7,14 +7,17 @@ import {
   Clapperboard,
   CloudUpload,
   Loader2,
+  Moon,
   Presentation,
   Redo2,
+  Sun,
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
 import type { ImportSummary } from '@dreamstudio/shared';
 import { companyLogoUrl, useCompany } from '../../../api/company';
 import { useCurrentUser } from '../../../components/AppLayout';
+import { setEditorTheme, useEditorTheme } from '../../../components/editorTheme';
 import { cx, IconButton } from '../../../components/ui';
 import { useEditorStore } from '../editorStore';
 import type { SaveStatus } from '../useSceneAutosave';
@@ -74,6 +77,7 @@ export function EditorTopBar({
   const logo = company.data ? companyLogoUrl(company.data) : null;
   const companyName = company.data?.name ?? me.companyName;
   const readyImports = imports.filter((item) => item.status === 'READY');
+  const theme = useEditorTheme();
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-3">
@@ -121,6 +125,11 @@ export function EditorTopBar({
         <div className="ml-2 flex items-center gap-0.5 border-l border-neutral-200 pl-3">
           <IconButton icon={Undo2} label="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo} />
           <IconButton icon={Redo2} label="Redo (Ctrl+Y)" disabled={!canRedo} onClick={redo} />
+          <IconButton
+            icon={theme === 'dark' ? Sun : Moon}
+            label={theme === 'dark' ? 'Light workspace' : 'Dark workspace'}
+            onClick={() => setEditorTheme(theme === 'dark' ? 'light' : 'dark')}
+          />
           <span
             title={save.label}
             className={cx(
