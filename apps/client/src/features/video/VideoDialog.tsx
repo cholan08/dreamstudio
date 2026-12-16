@@ -567,7 +567,10 @@ export function VideoDialog({
                       [
                         ['denoise', 'Remove noise (recommended)'],
                         ['roomLight', 'Room light — soft light from the ceiling'],
-                        ['autoExposure', 'Auto brightness (set once for the whole video)'],
+                        [
+                          'autoExposure',
+                          'Auto brightness — like the live view (set once for the whole video)',
+                        ],
                         [
                           'matchColours',
                           'Colours like the live view (set once for the whole video)',

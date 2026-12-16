@@ -16,8 +16,14 @@ import { WebGPURenderer } from 'three/webgpu';
 import { OIDNDenoiser, WebGPUPathTracer } from 'three-gpu-pathtracer/webgpu';
 import { initUNetFromURL } from 'oidn-webgpu';
 import type { CameraState } from '../editor/cameraBridge';
+import { hideOutsideViewWhenOutdoors, letFixturesPassLight } from './captureRules';
 import { captureStudioEnvironment } from './environmentCapture';
-import { addRoomLight, autoExposureStep, logAverageLuminance } from './renderLighting';
+import {
+  addRoomLight,
+  autoExposureStep,
+  logAverageLuminance,
+  logAverageToneMapped,
+} from './renderLighting';
 import { giveOwnIndexes, installAtlasUvFix } from './tracerFixes';
 import { addWhiteBalance, type OutputMaterial, type WhiteBalanceGains } from './whiteBalanceNode';
 import {
@@ -157,15 +163,17 @@ function tracerOutputMaterial(tracer: WebGPUPathTracer): OutputMaterial | null {
   return quad?.material ?? null;
 }
 
+/** The live view from the render camera: its colour balance and brightness (null = unknown). */
+interface LiveLook {
+  colours: Vec3 | null;
+  brightness: number | null;
+}
+
 /**
- * The live view's colour balance from `camera`, as the designer sees it (tone mapped with the
- * live exposure): a small linear render of the live scene. Null when it cannot be measured.
+ * The live view from `camera`, as the designer sees it (tone mapped with the live exposure):
+ * a small linear render of the live scene. The targets for white balance and auto brightness.
  */
-function measureLiveColours(
-  scene: Scene,
-  gl: WebGLRenderer,
-  camera: PerspectiveCamera,
-): Vec3 | null {
+function measureLiveView(scene: Scene, gl: WebGLRenderer, camera: PerspectiveCamera): LiveLook {
   const width = 96;
   const height = Math.max(1, Math.round(width / camera.aspect));
   // No tone mapping into a render target: the pixels stay linear (HDR).
@@ -177,9 +185,13 @@ function measureLiveColours(
     gl.render(scene, camera);
     const pixels = new Float32Array(width * height * 4);
     gl.readRenderTargetPixels(target, 0, 0, width, height, pixels);
-    return colourBalance(averageToneMapped(pixels, gl.toneMappingExposure));
+    const brightness = logAverageToneMapped(pixels, gl.toneMappingExposure);
+    return {
+      colours: colourBalance(averageToneMapped(pixels, gl.toneMappingExposure)),
+      brightness: brightness > 0 ? brightness : null,
+    };
   } catch {
-    return null;
+    return { colours: null, brightness: null };
   } finally {
     gl.setRenderTarget(previous);
     target.dispose();
@@ -195,8 +207,8 @@ export class PhotorealEngine {
   private denoiser: OIDNDenoiser | null = null;
   private denoiseFailed = false;
   private disposed = false;
-  /** The live view's colours from the render camera (white-balance target), measured in setScene. */
-  private liveColours: Vec3 | null = null;
+  /** The live view from the render camera (white balance and brightness targets), from setScene. */
+  private live: LiveLook = { colours: null, brightness: null };
 
   private constructor(
     readonly canvas: HTMLCanvasElement,
@@ -236,7 +248,7 @@ export class PhotorealEngine {
     options: { roomLight: boolean },
   ): void {
     // First, as the designer sees it: live environment, no room light.
-    this.liveColours = this.whiteBalance ? measureLiveColours(scene, gl, camera) : null;
+    this.live = measureLiveView(scene, gl, camera);
     this.environment?.dispose();
     this.environment = captureStudioEnvironment(gl);
     const liveEnvironment = scene.environment;
@@ -245,9 +257,13 @@ export class PhotorealEngine {
     const removeTangents = addTemporaryTangents(scene);
     const removeRoomLight = options.roomLight ? addRoomLight(scene) : () => {};
     const showLiveOnly = hideLiveOnly(scene);
+    const showOutsideView = hideOutsideViewWhenOutdoors(scene, camera.position);
+    const restoreFixtures = letFixturesPassLight(scene);
     try {
       this.tracer.setScene(scene, camera);
     } finally {
+      restoreFixtures();
+      showOutsideView();
       showLiveOnly();
       removeRoomLight();
       removeTangents();
@@ -262,7 +278,7 @@ export class PhotorealEngine {
     renderer.toneMappingExposure = job.exposure;
     let gains: Vec3 = job.whiteBalance ?? NEUTRAL_BALANCE;
     this.whiteBalance?.value.set(...gains);
-    const matchColours = job.matchColours && Boolean(this.whiteBalance && this.liveColours);
+    const matchColours = job.matchColours && Boolean(this.whiteBalance && this.live.colours);
 
     this.denoiseFailed = false;
     if (job.denoise) {
@@ -325,13 +341,14 @@ export class PhotorealEngine {
             renderer.toneMappingExposure,
             logAverageLuminance(pixels),
             job.exposure,
+            this.live.brightness, // lighter or darker until it looks like the live view
           );
         }
         if (matchColours) {
           gains = whiteBalanceStep(
             gains,
             colourBalance(averageDisplayed(pixels)),
-            this.liveColours,
+            this.live.colours,
           );
           this.whiteBalance?.value.set(...gains);
         }

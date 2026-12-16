@@ -623,3 +623,19 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - Fix the library bugs in our own code with a guard test (like the white balance and the room light mask), not by patching the package.
 - Headless Chrome with `--enable-unsafe-webgpu` on a `localhost` page gets the real graphics chip, so photoreal images can now be checked automatically.
+
+## 2026-12-16 — Photoreal lighting like the live view
+
+**Created**
+
+- `apps/client/src/features/render/captureRules.ts` (+ test) — live-view rules the path tracer now follows while it captures the scene:
+  - `letFixturesPassLight`: fixture parts don't block light (`visibleToShadowRays = false`). Before, pendant lights sat inside their bulb / globe and came out almost dark; lamps and sconces lit only up and down.
+  - `hideOutsideViewWhenOutdoors`: the view-outside sphere is kept only when the camera is inside the walls with a ceiling overhead. Before, Orbit images showed the outside picture as the whole background.
+- Cove lights of false ceilings: the glowing LED bar is live-only (`userData.liveOnly`); it boxed in the cove's light, so coves came out black.
+- Auto brightness now aims at the **live view's brightness** (`logAverageToneMapped` of the live frame the white balance already renders) and may darken too (down to 1/8 of the designer's exposure). Before, it could only brighten, and lamp-lit rooms came out washed out (light bouncing between white walls). Dialog: "lighter or darker until it matches the live view"; the result says "darkened ×N".
+- Tests: 211 client. Checked in headless Chrome on the real GPU with a temporary company and a made-up room (cove ceiling, downlight, dome + globe pendants, floor lamp, sconce, window with view outside; deleted): every light group now lights the room as in the live view; Night image darkened ×4.4 to match; Orbit image has the plain background.
+
+**Decisions**
+
+- Photoreal images follow the live view's rules where they differ from physics: fixtures cast no shadows, the outside view shows only through openings, brightness matches the live view. Lights inside closed cabinets stay inside in photoreal images (correct; the live view leaks them).
+- Quick videos already match the live view (same renderer settings); not changed.

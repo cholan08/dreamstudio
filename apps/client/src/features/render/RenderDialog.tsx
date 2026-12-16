@@ -410,7 +410,7 @@ export function RenderDialog({
                     checked={form.autoExposure}
                     onChange={(event) => set('autoExposure', event.target.checked)}
                   />
-                  Auto brightness — brighten the image if it comes out dark
+                  Auto brightness — lighter or darker until it matches the live view
                 </label>
                 <label className="flex items-center gap-2 text-xs text-neutral-700">
                   <input
@@ -478,7 +478,8 @@ export function RenderDialog({
               <p className="text-xs text-neutral-600">
                 Finished in {formatDuration(result.seconds)} · {result.settings.width} ×{' '}
                 {result.settings.height} px
-                {result.boost > 1.05 && ` · brightened ×${result.boost.toFixed(1)}`}.{' '}
+                {result.boost > 1.05 && ` · brightened ×${result.boost.toFixed(1)}`}
+                {result.boost < 0.95 && ` · darkened ×${(1 / result.boost).toFixed(1)}`}.{' '}
                 {saveRender.isPending && 'Saving to the project…'}
                 {saveRender.isSuccess && 'Saved to the project’s renders.'}
               </p>

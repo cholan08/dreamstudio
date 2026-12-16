@@ -242,7 +242,9 @@ function CeilingView({
                 rotation-x={Math.PI / 2}
               />
             )}
-            <mesh raycast={() => null}>
+            {/* The glowing strip. Live view only: in photoreal images it would box in the light
+                (same size, same place) and the cove came out dark. */}
+            <mesh raycast={() => null} userData={{ liveOnly: true }}>
               <boxGeometry args={[line.lengthM, 0.006, 0.012]} />
               <meshBasicMaterial color={level > 0 ? color : '#7a7a7a'} toneMapped={false} />
             </mesh>

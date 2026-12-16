@@ -1,6 +1,7 @@
 import { Box3, RectAreaLight, type Object3D, type Scene } from 'three';
 import type { ImportedPartInfo } from '@dreamstudio/shared';
 import { isVisibleInScene } from '../editor/sceneModel';
+import { acesFilmic, type Vec3 } from './whiteBalance';
 
 /**
  * Brightness of the room light per unit of environment brightness. The live view's studio light
@@ -9,9 +10,13 @@ import { isVisibleInScene } from '../editor/sceneModel';
  */
 export const ROOM_LIGHT_RADIANCE = 1.5;
 
-/** Auto brightness: target log-average brightness (linear) and the most it may brighten. */
+/**
+ * Auto brightness: target log-average brightness (linear) when the live view cannot be measured,
+ * the most it may brighten, and — when it matches the live view — the most it may darken.
+ */
 const AUTO_EXPOSURE_TARGET = 0.16;
 export const MAX_AUTO_EXPOSURE_BOOST = 16;
+export const MAX_AUTO_EXPOSURE_CUT = 8;
 
 /** Box around the visible ceiling parts (Cabinet Vision category CEIL), or null. */
 export function visibleCeilingBox(scene: Scene): Box3 | null {
@@ -79,11 +84,39 @@ export function logAverageLuminance(rgba: ArrayLike<number>): number {
 }
 
 /**
- * Next exposure for auto brightness: moves toward the target, only ever brightens the
- * designer's own exposure (`base`), and at most MAX_AUTO_EXPOSURE_BOOST times.
+ * The same measure for the live view: linear scene pixels (RGBA floats), tone mapped as the
+ * designer sees them (ACES, live exposure). The target for auto brightness.
  */
-export function autoExposureStep(current: number, measured: number, base: number): number {
+export function logAverageToneMapped(rgba: ArrayLike<number>, exposure: number): number {
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i + 2 < rgba.length; i += 4) {
+    const pixel: Vec3 = [rgba[i]!, rgba[i + 1]!, rgba[i + 2]!];
+    if (!pixel.every(Number.isFinite)) continue;
+    const [r, g, b] = acesFilmic(pixel, exposure);
+    sum += Math.log(0.2126 * r + 0.7152 * g + 0.0722 * b + 1e-4);
+    count++;
+  }
+  return count ? Math.exp(sum / count) : 0;
+}
+
+/**
+ * Next exposure for auto brightness, a damped step toward the target brightness.
+ * - With the live view's brightness (`live`): lighter or darker until the image matches it — a
+ *   path tracer lets light bounce, so rooms lit by lamps come out brighter than the live view,
+ *   and closed rooms lit by daylight darker. Between 1/MAX_AUTO_EXPOSURE_CUT and
+ *   MAX_AUTO_EXPOSURE_BOOST times the designer's exposure (`base`).
+ * - Without it: only brightens a dark image toward a fixed target, at most MAX_AUTO_EXPOSURE_BOOST.
+ */
+export function autoExposureStep(
+  current: number,
+  measured: number,
+  base: number,
+  live: number | null = null,
+): number {
   if (!(measured > 0)) return current;
-  const factor = Math.min(4, Math.max(0.5, (AUTO_EXPOSURE_TARGET / measured) ** 0.8));
-  return Math.min(base * MAX_AUTO_EXPOSURE_BOOST, Math.max(base, current * factor));
+  const target = live !== null && live > 0 ? live : null;
+  const factor = Math.min(4, Math.max(0.5, ((target ?? AUTO_EXPOSURE_TARGET) / measured) ** 0.8));
+  const lowest = target === null ? base : base / MAX_AUTO_EXPOSURE_CUT;
+  return Math.min(base * MAX_AUTO_EXPOSURE_BOOST, Math.max(lowest, current * factor));
 }
