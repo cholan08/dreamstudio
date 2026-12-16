@@ -608,3 +608,18 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - Rename only what users see; internal names (packages, repo, Railway, R2, Sentry, domain, browser-storage keys) keep `dreamstudio`.
 - The app's look is the fixed Lov-it identity; company branding (logo, name, colour) stays data and appears beside it and in the company's images / videos.
 - Signal Coral only inside the logo (brand rule); danger stays red.
+
+## 2026-12-16 — Photoreal images match the live view
+
+**Created**
+
+- `apps/client/src/features/render/tracerFixes.ts` (+ `tracerFixes.test.ts`, `three-gpu-pathtracer-atlas.d.ts`) — two fixes for three-gpu-pathtracer 0.0.28:
+  - `installAtlasUvFix`: the tracer copies every texture into one atlas on a quad that only has UV set 0, but read each texture's own UV set. Library materials use UV set 1, so wood, tiles and stone (and their normal / roughness maps) came out as **one flat colour**. The copy now uses UV set 0; shading still uses UV set 1.
+  - `giveOwnIndexes`: parts of the same shape share one index in our GLB files; each search tree the tracer builds sorts the index in place, so earlier trees broke and **faces went missing** (e.g. a worktop's top). Every geometry now gets its own index first.
+- `photoreal.ts`: uses both fixes; after capturing, removes every tangent that was not there before (the tracer left zero tangents on live meshes without UV set 0).
+- Tests: 202 client (7 new). Type-check and client build pass. Checked in headless Chrome on the real GPU (WebGPU) with a temporary company, a made-up DXF kitchen and three made-up textured materials (deleted): live view and photoreal image show the same materials, sizes and faces.
+
+**Decisions**
+
+- Fix the library bugs in our own code with a guard test (like the white balance and the room light mask), not by patching the package.
+- Headless Chrome with `--enable-unsafe-webgpu` on a `localhost` page gets the real graphics chip, so photoreal images can now be checked automatically.

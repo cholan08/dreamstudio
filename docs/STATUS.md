@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-12 (master to-do list: [TODO.md](TODO.md))
+**Last updated:** 2026-12-16 (master to-do list: [TODO.md](TODO.md))
 
 ## Where we are
 
@@ -101,6 +101,8 @@
 ## Next steps (in order)
 
 - **Master checklist for finishing the project: [TODO.md](TODO.md)** (2026-12-10). The items below give the details.
+
+- **Photoreal images now match the live view (2026-12-16, pushed to `main` 2026-12-16):** the developer's photoreal image showed plain brown cabinets, plain white tops and grey-green walls where the live view had wood, marble and tiles. Two bugs in the path tracer library, both fixed in `features/render/tracerFixes.ts`: (1) library materials came out as **one flat colour** (the tracer's texture atlas read UV set 0, ours use UV set 1 — normal / roughness maps were lost too); (2) **faces went missing**, e.g. a worktop's top (parts of the same shape share one index in our GLB files, and each search tree re-sorted it under the others). Videos with the Photoreal look use the same engine, so they are fixed too. Checked in headless Chrome on the real graphics chip (WebGPU) with a temporary company, a made-up DXF kitchen and made-up textured materials (deleted): live view and image show the same materials, sizes and faces; "Colours like the live view" also looked right there. **Developer:** render the view from the screenshots again and compare.
 
 - **Rebrand to Lov-it (2026-12-12, pushed to `main`):** from the client's brand kit `Lov-it-final-navy/` ("The Fit"; git-ignored — the repo is public). Browser tab **Lov-it** with the new favicon, app icons and web manifest; **Lov-it logo** on sign-in / setup (Night-navy panel with a drafting grid) and in the top bar (company logo or name beside it); logo symbol on the loading screen; font **Manrope**; **navy theme** (Blueprint Navy buttons and selection, navy-tinted greys, Paper page ground, Night-navy editor); project cards flat Mist instead of rainbow gradients. The app no longer recolours itself with the company's brand colour — that colour is now only for video intros / outros (Company page says so). Internal names (`@dreamstudio/*`, repo, Railway, R2, Sentry, domain `dreamstudio.xenoware.in`) unchanged. Checked: type-check, 195 client tests, screenshots in headless Chrome (sign-in wide + phone, projects, company, editor with Materials / Lighting; temporary company deleted). **Developer:** (1) restart `pnpm dev` (new package `@fontsource-variable/manrope`) and look through the app; (2) optional: new domain (e.g. `lovit…`) = DNS + Railway domain + `BETTER_AUTH_URL` / `CLIENT_ORIGIN`; (3) update the user guide page (name + screenshots); (4) the brand kit says the **trademark search is not done** — remind the client before launch.
 

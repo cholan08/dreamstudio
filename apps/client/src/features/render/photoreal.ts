@@ -18,6 +18,7 @@ import { initUNetFromURL } from 'oidn-webgpu';
 import type { CameraState } from '../editor/cameraBridge';
 import { captureStudioEnvironment } from './environmentCapture';
 import { addRoomLight, autoExposureStep, logAverageLuminance } from './renderLighting';
+import { giveOwnIndexes, installAtlasUvFix } from './tracerFixes';
 import { addWhiteBalance, type OutputMaterial, type WhiteBalanceGains } from './whiteBalanceNode';
 import {
   NEUTRAL_BALANCE,
@@ -98,16 +99,18 @@ const usesUvSet1 = (material: Material | Material[]) =>
   });
 
 /**
- * Normal maps need tangents. The path tracer would add them to the live geometry, which changes
- * how the live view shades normal maps. So add them here (from the real-size UV set when the
- * material uses it) and remove them again once the scene is captured.
+ * Normal maps need tangents. The path tracer would add them to the live geometry (all zero where
+ * a mesh has no UV set 0), which changes how the live view shades normal maps. So add them here
+ * (from the real-size UV set when the material uses it) and, once the scene is captured, remove
+ * every tangent that was not there before — ours and the tracer's.
  */
 function addTemporaryTangents(scene: Scene): () => void {
-  const added: BufferGeometry[] = [];
+  const withoutTangents = new Set<BufferGeometry>();
   scene.traverse((object) => {
     const mesh = object as Mesh;
     const geometry = mesh.isMesh ? mesh.geometry : null;
-    if (!geometry || geometry.attributes.tangent || added.includes(geometry)) return;
+    if (!geometry || geometry.attributes.tangent || withoutTangents.has(geometry)) return;
+    withoutTangents.add(geometry);
     const { position, normal } = geometry.attributes;
     const uvSet1 = usesUvSet1(mesh.material);
     const uv = uvSet1 ? geometry.attributes.uv1 : geometry.attributes.uv;
@@ -119,10 +122,11 @@ function addTemporaryTangents(scene: Scene): () => void {
       if (original) geometry.setAttribute('uv', original);
       else geometry.deleteAttribute('uv');
     }
-    added.push(geometry);
   });
   return () => {
-    for (const geometry of added) geometry.deleteAttribute('tangent');
+    for (const geometry of withoutTangents) {
+      if (geometry.attributes.tangent) geometry.deleteAttribute('tangent');
+    }
   };
 }
 
@@ -203,6 +207,7 @@ export class PhotorealEngine {
   ) {}
 
   static async create(canvas: HTMLCanvasElement): Promise<PhotorealEngine> {
+    installAtlasUvFix(); // textures on UV set 1 (library materials) would turn into one flat colour
     const renderer = new WebGPURenderer({ canvas, antialias: false, trackTimestamp: true });
     await renderer.init();
     // three.js falls back to WebGL2 without WebGPU; the path tracer needs real WebGPU.
@@ -236,6 +241,7 @@ export class PhotorealEngine {
     this.environment = captureStudioEnvironment(gl);
     const liveEnvironment = scene.environment;
     scene.environment = this.environment;
+    giveOwnIndexes(scene); // shared indexes made faces go missing
     const removeTangents = addTemporaryTangents(scene);
     const removeRoomLight = options.roomLight ? addRoomLight(scene) : () => {};
     const showLiveOnly = hideLiveOnly(scene);
