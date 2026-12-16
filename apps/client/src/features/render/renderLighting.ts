@@ -1,4 +1,4 @@
-import { Box3, RectAreaLight, type Object3D, type Scene } from 'three';
+import { Box3, RectAreaLight, type Mesh, type Object3D, type Scene } from 'three';
 import type { ImportedPartInfo } from '@dreamstudio/shared';
 import { isVisibleInScene } from '../editor/sceneModel';
 import { acesFilmic, type Vec3 } from './whiteBalance';
@@ -18,12 +18,30 @@ const AUTO_EXPOSURE_TARGET = 0.16;
 export const MAX_AUTO_EXPOSURE_BOOST = 16;
 export const MAX_AUTO_EXPOSURE_CUT = 8;
 
-/** Box around the visible ceiling parts (Cabinet Vision category CEIL), or null. */
+/** Is `object` inside a false ceiling from the Ceiling tool (group with `itemRef.kind` ceiling)? */
+function inFalseCeiling(object: Object3D): boolean {
+  for (let current: Object3D | null = object; current; current = current.parent) {
+    if ((current.userData.itemRef as { kind?: string } | undefined)?.kind === 'ceiling') {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Box around everything that closes the room at the top, or null: the visible ceiling parts of
+ * the design (Cabinet Vision category CEIL) and false ceilings from the Ceiling tool (their
+ * boards; the cove's glowing strip is live-view only). The tool's ceilings are in the scene only
+ * while they are shown (Walk mode).
+ */
 export function visibleCeilingBox(scene: Scene): Box3 | null {
   const box = new Box3();
   scene.traverse((object: Object3D) => {
+    if (!isVisibleInScene(object)) return;
     const info = object.userData as Partial<ImportedPartInfo>;
-    if (info.kind === 'part' && info.category === 'CEIL' && isVisibleInScene(object)) {
+    if (info.kind === 'part' && info.category === 'CEIL') {
+      box.union(new Box3().setFromObject(object));
+    } else if ((object as Mesh).isMesh && !object.userData.liveOnly && inFalseCeiling(object)) {
       box.union(new Box3().setFromObject(object));
     }
   });
@@ -31,8 +49,9 @@ export function visibleCeilingBox(scene: Scene): Box3 | null {
 }
 
 /**
- * Adds a soft light panel just under a visible ceiling, shining down, unseen by the camera.
- * Returns the function that removes it again (it never reaches the live view).
+ * Adds a soft light panel just under a visible ceiling (the lowest part of it), shining down,
+ * unseen by the camera. Returns the function that removes it again (it never reaches the live
+ * view).
  */
 export function addRoomLight(scene: Scene): () => void {
   const ceiling = visibleCeilingBox(scene);

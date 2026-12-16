@@ -1,4 +1,4 @@
-import type { BufferGeometry, Mesh, Object3D, Texture } from 'three';
+import { Vector4, type BufferGeometry, type Mesh, type Object3D, type Texture } from 'three';
 // The tracer's texture atlas, imported by path (the package's `src/*` export).
 import { AtlasTexture } from 'three-gpu-pathtracer/src/webgpu/AtlasTexture.js';
 
@@ -35,6 +35,34 @@ export function installAtlasUvFix(): void {
   const copyTextures = AtlasTexture.prototype._renderTextures;
   AtlasTexture.prototype._renderTextures = function (renderer, textures, placements) {
     withUvSet0(textures, () => copyTextures.call(this, renderer, textures, placements));
+  };
+}
+
+/** Texture slots in the tracer's programs: rooms with up to this many textures share one set. */
+export const TEXTURE_SLOTS = 256;
+
+/** Pads the atlas's per-texture list to `TEXTURE_SLOTS` entries (the extra ones are never read). */
+export function padTextureInfo(info: Vector4[]): void {
+  while (info.length < TEXTURE_SLOTS) info.push(new Vector4(0, 0, 0, 0));
+}
+
+let paddingInstalled = false;
+
+/**
+ * The tracer writes the scene's number of textures into its programs (the length of the
+ * `bvh_textureInfo` array), so every room, and every view showing another set of textures, compiled
+ * the programs again before its first sample (2–3 s here, longer on slower computers). With the
+ * list padded to a fixed length, rooms with up to `TEXTURE_SLOTS` textures share one set of
+ * programs, which `PhotorealEngine.warmUp` compiles while the designer chooses settings. Materials
+ * only point at real textures, so the padding is never read.
+ */
+export function installTextureSlotPadding(): void {
+  if (paddingInstalled) return;
+  paddingInstalled = true;
+  const build = AtlasTexture.prototype._buildTextureInfo;
+  AtlasTexture.prototype._buildTextureInfo = function (placements) {
+    build.call(this, placements);
+    padTextureInfo(this.textureInfo);
   };
 }
 

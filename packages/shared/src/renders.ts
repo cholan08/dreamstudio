@@ -18,13 +18,17 @@ export const RENDER_SHAPES: Record<RenderShape, { label: string; ratio: number }
   portrait: { label: 'Portrait 4:5', ratio: 4 / 5 },
 };
 
-/** Samples per pixel: more = cleaner light and shadows, but slower. */
+/**
+ * Samples per pixel: more = cleaner light and shadows, but slower. Noise removal cleans the rest:
+ * after it, 64 looked like 256 in tests (2026-12-16), so Fast (key `draft`, kept for saved
+ * images) is the default for showing customers.
+ */
 export const renderQualitySchema = z.enum(['draft', 'standard', 'high']);
 export type RenderQuality = z.infer<typeof renderQualitySchema>;
 export const RENDER_QUALITY: Record<RenderQuality, { label: string; samples: number }> = {
-  draft: { label: 'Draft', samples: 64 },
-  standard: { label: 'Standard', samples: 256 },
-  high: { label: 'High', samples: 1024 },
+  draft: { label: 'Fast', samples: 64 },
+  standard: { label: 'Standard', samples: 128 },
+  high: { label: 'High', samples: 512 },
 };
 
 export const renderFormatSchema = z.enum(['jpeg', 'png']);

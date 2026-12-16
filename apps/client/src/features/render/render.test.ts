@@ -1,9 +1,44 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderDimensions, type CameraView } from '@dreamstudio/shared';
+import { RENDER_QUALITY, renderDimensions, type CameraView } from '@dreamstudio/shared';
 import { directionFromLook, lookFromTarget, nextViewName } from '../editor/cameraViews';
 import { useEditorStore } from '../editor/editorStore';
 import { equirectDirectionToUv, equirectUvToDirection } from './environmentCapture';
+import { DEFAULT_RENDER_FORM, RENDER_FORM_VERSION, readSavedForm } from './renderForm';
 import { formatDuration, renderFileName, watermarkLayout } from './renderOutput';
+
+describe('quality levels and remembered settings', () => {
+  it('starts on Fast (64 samples); Standard and High are 2× and 8× the work', () => {
+    expect(readSavedForm(null)).toEqual(DEFAULT_RENDER_FORM);
+    expect(DEFAULT_RENDER_FORM.quality).toBe('draft');
+    expect(RENDER_QUALITY.draft).toEqual({ label: 'Fast', samples: 64 });
+    expect(RENDER_QUALITY.standard.samples).toBe(128);
+    expect(RENDER_QUALITY.high.samples).toBe(512);
+  });
+
+  it('moves settings saved before the faster levels from Standard to Fast, once', () => {
+    expect(readSavedForm({ quality: 'standard', size: '2k', watermark: false })).toEqual({
+      ...DEFAULT_RENDER_FORM,
+      size: '2k',
+      watermark: false,
+    });
+    expect(readSavedForm({ quality: 'high' }).quality).toBe('high');
+    const chosenSinceThen = { quality: 'standard', version: RENDER_FORM_VERSION };
+    expect(readSavedForm(chosenSinceThen).quality).toBe('standard');
+  });
+
+  it('falls back to the defaults for anything unknown', () => {
+    expect(
+      readSavedForm({
+        size: '8k',
+        shape: 1,
+        quality: 'ultra',
+        denoise: 'yes',
+        viewId: 3,
+        version: 2,
+      }),
+    ).toEqual(DEFAULT_RENDER_FORM);
+  });
+});
 
 describe('renderDimensions', () => {
   it('gives the usual sizes for wide images', () => {

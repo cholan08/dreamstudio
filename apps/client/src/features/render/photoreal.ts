@@ -24,7 +24,8 @@ import {
   logAverageLuminance,
   logAverageToneMapped,
 } from './renderLighting';
-import { giveOwnIndexes, installAtlasUvFix } from './tracerFixes';
+import { giveOwnIndexes, installAtlasUvFix, installTextureSlotPadding } from './tracerFixes';
+import { WARM_UP_CAMERA, warmUpScene } from './warmUpScene';
 import { addWhiteBalance, type OutputMaterial, type WhiteBalanceGains } from './whiteBalanceNode';
 import {
   NEUTRAL_BALANCE,
@@ -51,6 +52,12 @@ export async function checkPhotorealSupport(): Promise<string | null> {
     return UNSUPPORTED_MESSAGE;
   }
 }
+
+/**
+ * "Use it now" (finish early) needs this many samples per pixel: with fewer, noise removal leaves
+ * blotches.
+ */
+export const MIN_FINISH_SAMPLES = 16;
 
 export type RenderStage = 'preparing' | 'building' | 'compiling' | 'rendering' | 'denoising';
 
@@ -81,12 +88,16 @@ export interface RenderJob {
 
 export interface RenderHandlers {
   onProgress: (progress: RenderProgress) => void;
-  /** The finished image (a 2D canvas), whether noise removal failed, the exposure and white balance used. */
+  /**
+   * The finished image (a 2D canvas), whether noise removal failed, the exposure and white balance
+   * used, and the samples every pixel got (fewer than asked after `finishNow`).
+   */
   onComplete: (
     image: HTMLCanvasElement,
     denoiseFailed: boolean,
     exposure: number,
     whiteBalance: Vec3,
+    samples: number,
   ) => void;
 }
 
@@ -220,6 +231,7 @@ export class PhotorealEngine {
 
   static async create(canvas: HTMLCanvasElement): Promise<PhotorealEngine> {
     installAtlasUvFix(); // textures on UV set 1 (library materials) would turn into one flat colour
+    installTextureSlotPadding(); // one set of programs for every room (see `warmUp`)
     const renderer = new WebGPURenderer({ canvas, antialias: false, trackTimestamp: true });
     await renderer.init();
     // three.js falls back to WebGL2 without WebGPU; the path tracer needs real WebGPU.
@@ -231,6 +243,9 @@ export class PhotorealEngine {
     renderer.toneMapping = ACESFilmicToneMapping; // same as the live view
     const tracer = new WebGPUPathTracer(renderer);
     tracer.minSamples = 1;
+    // Programs compile in the background: the page stays responsive (the first compile takes
+    // seconds; `warmUp` does it while the designer chooses settings).
+    tracer.asyncCompile = true;
     const output = tracerOutputMaterial(tracer);
     const whiteBalance = output ? addWhiteBalance(output) : null;
     if (!whiteBalance) console.warn('Photoreal: white balance unavailable (path tracer changed).');
@@ -299,6 +314,8 @@ export class PhotorealEngine {
     // come in.
     let stage: RenderStage = 'building';
     let samplesDone = 0;
+    /** Samples every pixel has (the average runs a little ahead). */
+    let samplesEveryPixel = 0;
     let frame = 0;
     const probe = document.createElement('canvas');
     probe.width = 96;
@@ -308,10 +325,11 @@ export class PhotorealEngine {
     const onProgress = (event: {
       stage: RenderStage;
       progress: number | null;
-      samples?: { avg: number; samplesPerSecond: number };
+      samples?: { min: number; avg: number; samplesPerSecond: number };
     }) => {
       stage = event.stage;
       samplesDone = event.samples?.avg ?? samplesDone;
+      samplesEveryPixel = event.samples?.min ?? samplesEveryPixel;
       handlers.onProgress({
         stage: event.stage,
         progress: event.progress,
@@ -321,6 +339,16 @@ export class PhotorealEngine {
     };
     tracer.addEventListener('progress', onProgress);
     this.removeProgress = () => tracer.removeEventListener('progress', onProgress);
+    // Lowering the target to what every pixel already has ends the sampling at the next check
+    // (a few times a second); noise removal and `onComplete` follow as usual.
+    this.finishEarly = () => {
+      if (stage !== 'rendering' || samplesDone < MIN_FINISH_SAMPLES) return false;
+      tracer.maxSamples = Math.min(
+        job.samples,
+        Math.max(MIN_FINISH_SAMPLES, Math.floor(samplesEveryPixel)),
+      );
+      return true;
+    };
 
     void renderer.setAnimationLoop(() => {
       tracer.renderSample();
@@ -365,14 +393,24 @@ export class PhotorealEngine {
         context.fillRect(0, 0, job.width, job.height);
         context.drawImage(this.canvas, 0, 0);
         const failed = this.denoiseFailed;
+        const samples = tracer.maxSamples;
         this.stop();
-        handlers.onComplete(image, failed, renderer.toneMappingExposure, gains);
+        handlers.onComplete(image, failed, renderer.toneMappingExposure, gains, samples);
       }
     });
   }
 
   private removeProgress: (() => void) | null = null;
   private rejectPending: ((reason: Error) => void) | null = null;
+  private finishEarly: (() => boolean) | null = null;
+
+  /**
+   * "Use it now": stops adding samples, removes the noise and completes the image with what it
+   * has (at least `MIN_FINISH_SAMPLES` per pixel). False before that many on average.
+   */
+  finishNow(): boolean {
+    return this.finishEarly?.() ?? false;
+  }
 
   /** Renders one picture and resolves when it is finished (video frames). */
   renderOnce(
@@ -396,6 +434,31 @@ export class PhotorealEngine {
     });
   }
 
+  /**
+   * Gets the graphics chip ready while the designer chooses settings: compiles the path tracer's
+   * programs on a tiny practice scene and loads the noise remover (a few seconds the first time,
+   * in the background). The real scene reuses the programs (`warmUpScene`). Fails with "Cancelled."
+   * when the engine is disposed meanwhile.
+   */
+  async warmUp(): Promise<void> {
+    const practice = warmUpScene();
+    try {
+      this.tracer.setScene(practice.scene, makeCamera(WARM_UP_CAMERA, 16 / 9));
+      await this.renderOnce({
+        width: 64,
+        height: 36,
+        samples: 1,
+        denoise: true,
+        camera: WARM_UP_CAMERA,
+        exposure: 1,
+        autoExposure: false,
+        matchColours: false,
+      });
+    } finally {
+      practice.dispose();
+    }
+  }
+
   /** Stops the current picture; a waiting `renderOnce` fails with `reason`. */
   cancel(reason: Error = new Error('Cancelled.')): void {
     this.stop();
@@ -408,6 +471,7 @@ export class PhotorealEngine {
     void this.renderer.setAnimationLoop(null);
     this.removeProgress?.();
     this.removeProgress = null;
+    this.finishEarly = null;
   }
 
   dispose(): void {

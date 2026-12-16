@@ -640,3 +640,26 @@ Current state and next steps: [STATUS.md](STATUS.md).
 - Photoreal images follow the live view's rules where they differ from physics: fixtures cast no shadows, the outside view shows only through openings, brightness matches the live view. Lights inside closed cabinets stay inside in photoreal images (correct; the live view leaks them).
 - Quick videos already match the live view (same renderer settings); not changed.
 - Deployed 2026-12-16: `92c94cb` + `7fb36e8` pushed to `main`; Railway did not start a deploy by itself, so it was started by hand (`railway redeploy -s dreamstudio --from-source -y`) — SUCCESS. Live site checked: health OK, served code has both fixes.
+
+## 2026-12-16 — Faster photoreal images; 4K with AI in the Photoreal window
+
+**Created**
+
+- Quality levels (`packages/shared/src/renders.ts`): **Fast 64** (new default; key `draft` kept for saved images), **Standard 128**, **High 512** (were Draft 64 / Standard 256 / High 1024). Settings remembered before this move from Standard to Fast once (`render/renderForm.ts`, settings version 2).
+- **Use it now** while rendering (`PhotorealEngine.finishNow`): stops adding samples, removes the noise and saves (at least 16 samples per pixel; the saved settings record the samples used).
+- Graphics chip ready sooner: the tracer's programs compile in the background (`asyncCompile`), and `PhotorealEngine.warmUp` compiles them on a tiny practice scene (`render/warmUpScene.ts`) 0.3 s after the window opens. New tracer fix `installTextureSlotPadding` (`tracerFixes.ts`): the tracer wrote the scene's number of textures into its programs, so every room compiled them again; the per-texture list is now padded to 256 entries.
+- **Make 4K with AI** next to **Download HD** after an HD / 2K image (`render/UpscaleOffer.tsx`; the Media panel's 4K job; then Download 4K / Open 4K).
+- Photoreal window: one engine shared by the warm-up and the images; Cancel during the warm-up works; a cancelled render stops at its next step.
+- Tests: 216 client, 74 server, 30 importer; type-check and client build pass. Measured in headless Chrome on the real GPU (RTX 3050 Ti): HD Fast of the sample kitchen about 22 s inside / 9 s outside (Standard before: about 1.5 min / 37 s); real 4K Fast about 1.5 min / 27 s; after the warm-up the first sample comes in 0.1 s (before: 4–8 s with the page frozen). The window was checked end to end with a temporary company and a made-up room (deleted).
+
+**Decisions**
+
+- Fast (64 samples + noise removal) is the default for showing customers: in tests it looked like 256.
+- AI 4K stays non-generative. An AI that paints the image from the 3D view is not used: it changes the design.
+
+## 2026-12-16 — Day images came out black under a Ceiling-tool ceiling
+
+**Created**
+
+- `render/renderLighting.ts`: the room light (soft panel standing in for the live view's sky light) now also goes under **false ceilings from the Ceiling tool**, not only under the design's own ceiling parts (category CEIL); boards only, not the cove's live-only strip. Before, a room closed by a Ceiling-tool ceiling on the **Day** mood (all lamps off) came out black in Walk view, even brightened ×16.
+- Tests: 3 new (`renderLighting.test.ts`). Checked in headless Chrome on the real GPU with a temporary company and a made-up room (deleted): without a window black → daylight (brightened ×1.8; brightness like the live view); with a window ×16 and about 4× darker than the live view → like the live view (×1.9).

@@ -1,14 +1,68 @@
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  addRoomLight,
   autoExposureStep,
   logAverageLuminance,
   logAverageToneMapped,
   MAX_AUTO_EXPOSURE_BOOST,
   MAX_AUTO_EXPOSURE_CUT,
+  visibleCeilingBox,
 } from './renderLighting';
 import { acesFilmic } from './whiteBalance';
 
 const pixels = (value: number, count = 16) => new Array<number>(count * 4).fill(value);
+
+/** A 3 × 3 m board, 2 cm thick, centred at height `y`. */
+const board = (y: number) => {
+  const mesh = new Mesh(new BoxGeometry(3, 0.02, 3), new MeshBasicMaterial());
+  mesh.position.y = y;
+  return mesh;
+};
+
+/** A false ceiling from the Ceiling tool: its board, and a cove's live-only glowing strip. */
+const falseCeiling = (y: number) => {
+  const group = new Group();
+  group.userData.itemRef = { kind: 'ceiling', id: 'c1' };
+  const strip = board(y - 0.4);
+  strip.userData.liveOnly = true;
+  group.add(board(y), strip);
+  return group;
+};
+
+describe('room light under a closed ceiling', () => {
+  it('also goes under a false ceiling from the Ceiling tool (Day mood: else a black room)', () => {
+    const scene = new Scene();
+    scene.add(falseCeiling(2.5));
+    scene.updateMatrixWorld(true);
+    expect(visibleCeilingBox(scene)?.min.y).toBeCloseTo(2.49); // the board, not the strip
+    const remove = addRoomLight(scene);
+    expect(scene.getObjectByName('photoreal-room-light')?.position.y).toBeCloseTo(2.48);
+    remove();
+    expect(scene.getObjectByName('photoreal-room-light')).toBeUndefined();
+  });
+
+  it("still goes under the design's own ceiling parts", () => {
+    const scene = new Scene();
+    const part = board(2.6);
+    part.userData = { kind: 'part', category: 'CEIL' };
+    scene.add(part);
+    scene.updateMatrixWorld(true);
+    expect(visibleCeilingBox(scene)?.max.y).toBeCloseTo(2.61);
+  });
+
+  it('adds nothing in a room open at the top, or under a hidden ceiling', () => {
+    const scene = new Scene();
+    scene.add(board(0)); // a floor closes nothing
+    const hidden = falseCeiling(2.5);
+    hidden.visible = false;
+    scene.add(hidden);
+    scene.updateMatrixWorld(true);
+    expect(visibleCeilingBox(scene)).toBeNull();
+    addRoomLight(scene);
+    expect(scene.getObjectByName('photoreal-room-light')).toBeUndefined();
+  });
+});
 
 describe('auto brightness', () => {
   it('measures dark images as dark and bright ones as bright', () => {

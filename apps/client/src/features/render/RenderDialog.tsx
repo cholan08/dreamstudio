@@ -4,16 +4,11 @@ import {
   RENDER_SHAPES,
   RENDER_SIZES,
   renderDimensions,
-  renderFormatSchema,
   renderQualitySchema,
   renderShapeSchema,
   renderSizeSchema,
   type CameraView,
-  type RenderFormat,
-  type RenderQuality,
   type RenderSettings,
-  type RenderShape,
-  type RenderSize,
 } from '@dreamstudio/shared';
 import { loadCompanyLogo, useCompany } from '../../api/company';
 import { useSaveRender } from '../../api/renders';
@@ -22,10 +17,12 @@ import { useEditorStore } from '../editor/editorStore';
 import {
   checkPhotorealSupport,
   makeCamera,
+  MIN_FINISH_SAMPLES,
   PhotorealEngine,
   type RenderProgress,
 } from './photoreal';
 import { Choice, nextFrames, Row, viewState } from './controls';
+import { loadRenderForm, saveRenderForm, type RenderForm } from './renderForm';
 import {
   canvasToBlob,
   drawWatermark,
@@ -33,65 +30,10 @@ import {
   makeThumbnail,
   renderFileName,
 } from './renderOutput';
+import { UpscaleOffer } from './UpscaleOffer';
 
-interface FormState {
-  viewId: string; // 'current' or a saved view ID
-  size: RenderSize;
-  shape: RenderShape;
-  quality: RenderQuality;
-  format: RenderFormat;
-  denoise: boolean;
-  watermark: boolean;
-  roomLight: boolean;
-  autoExposure: boolean;
-  matchColours: boolean;
-}
-
-const DEFAULT_FORM: FormState = {
-  viewId: 'current',
-  size: 'hd',
-  shape: 'wide',
-  quality: 'standard',
-  format: 'jpeg',
-  denoise: true,
-  watermark: true,
-  roomLight: true,
-  autoExposure: true,
-  matchColours: true,
-};
-const STORAGE_KEY = 'dreamstudio.renderSettings';
-
-/** Last used settings (this browser only; falls back to the defaults). */
-function loadForm(): FormState {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<FormState>;
-    return {
-      ...DEFAULT_FORM,
-      viewId: typeof saved?.viewId === 'string' ? saved.viewId : DEFAULT_FORM.viewId,
-      size: renderSizeSchema.catch(DEFAULT_FORM.size).parse(saved?.size),
-      shape: renderShapeSchema.catch(DEFAULT_FORM.shape).parse(saved?.shape),
-      quality: renderQualitySchema.catch(DEFAULT_FORM.quality).parse(saved?.quality),
-      format: renderFormatSchema.catch(DEFAULT_FORM.format).parse(saved?.format),
-      denoise: typeof saved?.denoise === 'boolean' ? saved.denoise : DEFAULT_FORM.denoise,
-      watermark: typeof saved?.watermark === 'boolean' ? saved.watermark : DEFAULT_FORM.watermark,
-      roomLight: typeof saved?.roomLight === 'boolean' ? saved.roomLight : DEFAULT_FORM.roomLight,
-      autoExposure:
-        typeof saved?.autoExposure === 'boolean' ? saved.autoExposure : DEFAULT_FORM.autoExposure,
-      matchColours:
-        typeof saved?.matchColours === 'boolean' ? saved.matchColours : DEFAULT_FORM.matchColours,
-    };
-  } catch {
-    return DEFAULT_FORM;
-  }
-}
-
-function saveForm(form: FormState) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-  } catch {
-    // private window or blocked storage: settings are just not remembered
-  }
-}
+/** The graphics chip gets ready this long after the window opens (the window draws first). */
+const WARM_UP_DELAY_MS = 300;
 
 type Phase = 'settings' | 'rendering' | 'done' | 'error';
 
@@ -130,15 +72,25 @@ export function RenderDialog({
   const setRendering = useEditorStore((state) => state.setRendering);
   const saveRender = useSaveRender(projectId);
   const company = useCompany();
-  const [form, setForm] = useState<FormState>(loadForm);
+  const [form, setForm] = useState<RenderForm>(loadRenderForm);
   const [support, setSupport] = useState<string | null | undefined>(undefined);
   const [phase, setPhase] = useState<Phase>('settings');
   const [progress, setProgress] = useState<RenderProgress | null>(null);
+  const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RenderResult | null>(null);
   const [now, setNow] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PhotorealEngine | null>(null);
+  /** The window's one engine while it is being made (shared by the warm-up and the images). */
+  const creatingRef = useRef<Promise<PhotorealEngine> | null>(null);
+  const openRef = useRef(true);
+  /** Getting the graphics chip ready (null = not started). */
+  const warmUpRef = useRef<Promise<void> | null>(null);
+  const warmUpTimer = useRef<number | undefined>(undefined);
+  const warmedUp = useRef(false);
+  /** Counts renders: a cancelled one stops at its next step. */
+  const runRef = useRef(0);
   const startedAt = useRef(0);
   const baseExposure = useRef(1);
 
@@ -146,10 +98,10 @@ export function RenderDialog({
   const { width, height } = renderDimensions(form.size, form.shape);
   const samples = RENDER_QUALITY[form.quality].samples;
 
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+  const set = <K extends keyof RenderForm>(key: K, value: RenderForm[K]) =>
     setForm((current) => {
       const next = { ...current, [key]: value };
-      saveForm(next);
+      saveRenderForm(next);
       return next;
     });
 
@@ -161,15 +113,65 @@ export function RenderDialog({
     };
   }, []);
 
+  /** The window's one engine: made once, shared by the warm-up and every image. */
+  const getEngine = (canvas: HTMLCanvasElement): Promise<PhotorealEngine> => {
+    creatingRef.current ??= PhotorealEngine.create(canvas).then(
+      (engine) => {
+        if (!openRef.current) {
+          engine.dispose();
+          throw new Error('The window was closed.');
+        }
+        engineRef.current = engine;
+        return engine;
+      },
+      (error: unknown) => {
+        creatingRef.current = null; // the next image tries again (and shows the error)
+        throw error;
+      },
+    );
+    return creatingRef.current;
+  };
+
+  // Gets the graphics chip ready while the designer chooses settings (programs compile in the
+  // background), so the first image starts seconds sooner. Started after a moment: the window
+  // draws first, and React's development double mount never starts it twice.
+  useEffect(() => {
+    let active = true;
+    warmUpTimer.current = window.setTimeout(() => {
+      warmUpRef.current = (async () => {
+        if ((await checkPhotorealSupport()) !== null || !active) return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const engine = await getEngine(canvas);
+        if (active) await engine.warmUp();
+      })()
+        .catch(() => {
+          // only makes the first image start sooner; rendering still works without it
+        })
+        .finally(() => {
+          warmedUp.current = true;
+        });
+    }, WARM_UP_DELAY_MS);
+    return () => {
+      active = false;
+      window.clearTimeout(warmUpTimer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const warmUpRunning = () => warmUpRef.current !== null && !warmedUp.current;
+
   // Closing the window frees the graphics memory and resumes the live view.
-  useEffect(
-    () => () => {
-      engineRef.current?.dispose();
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+      engineRef.current?.dispose(); // also ends a warm-up still running
       engineRef.current = null;
+      creatingRef.current = null;
       useEditorStore.getState().setRendering(false);
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(
     () => () => {
@@ -185,9 +187,16 @@ export function RenderDialog({
   }, [phase]);
 
   const cancel = () => {
-    engineRef.current?.stop();
+    runRef.current++;
+    // A warm-up still running just finishes in the background (the next image waits for it).
+    if (!warmUpRunning()) engineRef.current?.stop();
     setRendering(false);
     setPhase('settings');
+  };
+
+  /** "Use it now": noise removal and saving start with the samples so far. */
+  const finishNow = () => {
+    if (engineRef.current?.finishNow()) setFinishing(true);
   };
 
   const close = () => {
@@ -215,7 +224,12 @@ export function RenderDialog({
       thumbnail: current.thumbnail,
     });
 
-  const finish = async (image: HTMLCanvasElement, denoiseFailed: boolean, exposure: number) => {
+  const finish = async (
+    image: HTMLCanvasElement,
+    denoiseFailed: boolean,
+    exposure: number,
+    samplesUsed: number,
+  ) => {
     setRendering(false);
     try {
       const seconds = (performance.now() - startedAt.current) / 1000;
@@ -232,7 +246,7 @@ export function RenderDialog({
         format: form.format,
         width,
         height,
-        samples,
+        samples: Math.max(1, Math.min(samples, Math.round(samplesUsed))),
         denoise: form.denoise,
         watermark: form.watermark,
         roomLight: form.roomLight,
@@ -264,7 +278,13 @@ export function RenderDialog({
   };
 
   const start = async () => {
+    const run = ++runRef.current;
+    /** Cancelled (or closed) meanwhile: stop here. */
+    const stale = () => run !== runRef.current;
+    // Not started yet (clicked right after opening): this image gets the chip ready itself.
+    window.clearTimeout(warmUpTimer.current);
     setError(null);
+    setFinishing(false);
     saveRender.reset();
     try {
       if (selectedView) onGoToView(selectedView);
@@ -275,14 +295,22 @@ export function RenderDialog({
       startedAt.current = performance.now();
       setNow(startedAt.current);
       await nextFrames(3); // camera mode and ceiling of the chosen view
+      if (stale()) return;
       setRendering(true);
       await nextFrames(3); // light helpers hidden, selection colours removed
+      if (stale()) return;
 
       const canvas = canvasRef.current;
       const access = readScene();
       if (!canvas || !access) throw new Error('The 3D view is not ready yet.');
-      const engine = engineRef.current ?? (await PhotorealEngine.create(canvas));
-      engineRef.current = engine;
+      // Still getting the graphics chip ready: wait for it (the programs are then ready).
+      if (warmUpRunning()) {
+        setProgress({ stage: 'compiling', progress: null, samples: 0, samplesPerSecond: 0 });
+        await warmUpRef.current;
+        if (stale()) return;
+      }
+      const engine = await getEngine(canvas);
+      if (stale()) return;
       engine.setScene(access.scene, access.gl, makeCamera(camera, width / height), {
         roomLight: form.roomLight,
       });
@@ -300,12 +328,13 @@ export function RenderDialog({
         },
         {
           onProgress: setProgress,
-          onComplete: (image, denoiseFailed, exposure) =>
-            void finish(image, denoiseFailed, exposure),
+          onComplete: (image, denoiseFailed, exposure, _whiteBalance, samplesUsed) =>
+            void finish(image, denoiseFailed, exposure, samplesUsed),
         },
       );
     } catch (err) {
-      engineRef.current?.stop();
+      if (stale()) return;
+      if (!warmUpRunning()) engineRef.current?.stop();
       setRendering(false);
       setError(err instanceof Error ? err.message : 'The image could not be rendered.');
       setPhase('error');
@@ -432,8 +461,9 @@ export function RenderDialog({
               <div className="space-y-3 sm:col-span-2">
                 <p className="text-xs text-neutral-500">
                   {width} × {height} px · {samples} samples per pixel. Rendering runs on this
-                  computer's graphics chip: from under a minute (HD, Standard) to several minutes
-                  (4K, High). The first image takes longer while the graphics chip gets ready.
+                  computer's graphics chip. Fast suits showing customers; Standard takes about twice
+                  as long, High about eight times. 2K takes about twice as long as HD, 4K four
+                  times. While it renders, <strong>Use it now</strong> finishes early.
                 </p>
                 {support === undefined && (
                   <p className="text-xs text-neutral-500">Checking the graphics chip…</p>
@@ -464,6 +494,8 @@ export function RenderDialog({
               progress={progress}
               samples={samples}
               elapsed={elapsed}
+              finishing={finishing}
+              onFinishNow={finishNow}
               onCancel={cancel}
             />
           )}
@@ -502,8 +534,9 @@ export function RenderDialog({
                   download={result.fileName}
                   className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Download
+                  Download {RENDER_SIZES[result.settings.size].label}
                 </a>
+                {saveRender.data && <UpscaleOffer projectId={projectId} render={saveRender.data} />}
                 <button
                   type="button"
                   onClick={() => setPhase('settings')}
@@ -543,7 +576,7 @@ export function RenderDialog({
 const STAGE_LABELS: Record<RenderProgress['stage'], string> = {
   preparing: 'Preparing the scene…',
   building: 'Preparing the scene…',
-  compiling: 'Getting the graphics chip ready (the first image can take up to a minute)…',
+  compiling: 'Getting the graphics chip ready…',
   rendering: 'Rendering',
   denoising: 'Removing noise…',
 };
@@ -552,13 +585,19 @@ function RenderProgressBar({
   progress,
   samples,
   elapsed,
+  finishing,
+  onFinishNow,
   onCancel,
 }: {
   progress: RenderProgress;
   samples: number;
   elapsed: number;
+  /** "Use it now" was pressed: noise removal follows within a moment. */
+  finishing: boolean;
+  onFinishNow: () => void;
   onCancel: () => void;
 }) {
+  const canFinish = progress.stage === 'rendering' && progress.samples >= MIN_FINISH_SAMPLES;
   const done = Math.min(progress.samples, samples);
   const fraction =
     progress.stage === 'rendering'
@@ -588,9 +627,26 @@ function RenderProgressBar({
           {' · '}
           {formatDuration(elapsed)}
         </span>
-        <button type="button" onClick={onCancel} className="font-medium underline">
-          Cancel
-        </button>
+        <span className="flex items-center gap-3">
+          {progress.stage === 'rendering' && (
+            <button
+              type="button"
+              onClick={onFinishNow}
+              disabled={!canFinish || finishing}
+              title={
+                canFinish
+                  ? 'Stop here: remove the noise and save the image. More samples give cleaner shadows.'
+                  : `Possible after ${MIN_FINISH_SAMPLES} samples`
+              }
+              className="inline-flex h-7 items-center rounded-md bg-accent px-3 font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {finishing ? 'Finishing…' : 'Use it now'}
+            </button>
+          )}
+          <button type="button" onClick={onCancel} className="font-medium underline">
+            Cancel
+          </button>
+        </span>
       </div>
     </div>
   );

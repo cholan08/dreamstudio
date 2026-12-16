@@ -6,7 +6,13 @@ import atlasSource from '../../../node_modules/three-gpu-pathtracer/src/webgpu/A
 import tracerSource from '../../../node_modules/three-gpu-pathtracer/src/webgpu/WebGPUPathTracer.js?raw';
 import computeDataSource from '../../../node_modules/three-gpu-pathtracer/src/webgpu/nodes/PathtracerBVHComputeData.js?raw';
 import { describe, expect, it } from 'vitest';
-import { giveOwnIndexes, installAtlasUvFix, withUvSet0 } from './tracerFixes';
+import {
+  giveOwnIndexes,
+  installAtlasUvFix,
+  installTextureSlotPadding,
+  TEXTURE_SLOTS,
+  withUvSet0,
+} from './tracerFixes';
 
 const texture = (channel: number) => {
   const result = new Texture();
@@ -33,6 +39,32 @@ describe('texture atlas copy (UV set 1 textures)', () => {
       }),
     ).toThrow('copy failed');
     expect(textures.map((t) => t.channel)).toEqual([1, 0, 2]);
+  });
+
+  it('still sizes the programs by the number of textures (fails when an update changes this)', () => {
+    expect(atlasSource).toContain('_buildTextureInfo( placements ) {');
+    expect(atlasSource).toContain('const info = this.textureInfo;');
+    expect(atlasSource).toContain('this._buildTextureInfo( placements );');
+    expect(computeDataSource).toContain("uniformArray( textureAtlas.textureInfo, 'uvec4' )");
+  });
+
+  it('pads the per-texture list to a fixed length, once, and keeps longer lists', () => {
+    const original = AtlasTexture.prototype._buildTextureInfo;
+    try {
+      installTextureSlotPadding();
+      installTextureSlotPadding();
+      const atlas = Object.create(AtlasTexture.prototype) as AtlasTexture;
+      atlas.textureInfo = [];
+      const place = (i: number) => ({ x: i, y: 2 * i, w: 16, h: 8, page: 1 });
+      atlas._buildTextureInfo([place(1), place(2), place(3)]);
+      expect(atlas.textureInfo).toHaveLength(TEXTURE_SLOTS);
+      expect(atlas.textureInfo[1]!.toArray()).toEqual([2 | (4 << 16), 16 | (8 << 16), 1, 0]);
+      expect(atlas.textureInfo[3]!.toArray()).toEqual([0, 0, 0, 0]);
+      atlas._buildTextureInfo(Array.from({ length: TEXTURE_SLOTS + 5 }, (_, i) => place(i)));
+      expect(atlas.textureInfo).toHaveLength(TEXTURE_SLOTS + 5);
+    } finally {
+      AtlasTexture.prototype._buildTextureInfo = original;
+    }
   });
 
   it("wraps the atlas's copy once", () => {
