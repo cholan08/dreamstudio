@@ -705,3 +705,4 @@ Current state and next steps: [STATUS.md](STATUS.md).
 
 - No metal guessing from old-style files (a wrong guess looks worse); designers can give a part a library metal.
 - Furniture imported before keeps its matte look until it is imported again; unlit parts and edge lines are fixed without that.
+- Deployed 2026-12-17: `c9e8ad7` pushed to `main`, deploy started by hand (`railway redeploy -s dreamstudio --from-source -y`) — SUCCESS. Live site checked: health OK, served code has the furniture fix.
