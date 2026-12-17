@@ -9,14 +9,17 @@ import {
   Raycaster,
   Vector2,
   Vector3,
+  type Line,
   type Material,
   type Mesh,
   type MeshStandardMaterial,
   type Object3D,
+  type Points,
 } from 'three';
 import { clone as cloneWithSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { LibraryModel, PlacedObject } from '@dreamstudio/shared';
 import { furnitureFileUrl } from '../../api/furniture';
+import { litVersion, sharpenTextures } from '../furniture/litMaterials';
 import { isItem, useEditorStore, type SlotInfo } from './editorStore';
 import { endDrag, interaction } from './interaction';
 import { itemGroupName } from './ItemMover';
@@ -86,22 +89,32 @@ function PlacedModel({
     const copy = cloneWithSkeleton(scene);
     copy.updateMatrixWorld(true);
     const slots = new Map<string, Material>();
+    const lines: Object3D[] = [];
     copy.traverse((child) => {
+      // Drawn edge lines (models imported before 2026-12-17): real furniture has no outlines.
+      if ((child as Line).isLine || (child as Points).isPoints) {
+        lines.push(child);
+        return;
+      }
       const mesh = child as Mesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       // Texture coordinates in metres (the model's own space) for library materials.
       addWorldUvs(mesh);
-      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      // "Unlit" parts (models imported before 2026-12-17) react to the room's light too.
+      const list = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map(litVersion);
+      mesh.material = Array.isArray(mesh.material) ? list : list[0]!;
       mesh.userData.slotMaterials = list;
       for (const material of list) {
+        sharpenTextures(material);
         // Materials are shared with the cached file, so every copy sees the same names.
         material.userData.slotName ??= slotName(material, slots.size);
         const name = material.userData.slotName as string;
         if (!slots.has(name)) slots.set(name, material);
       }
     });
+    for (const line of lines) line.removeFromParent();
     const box = new Box3().setFromObject(copy);
     const center = box.getCenter(new Vector3());
     const extent = box.getSize(new Vector3());

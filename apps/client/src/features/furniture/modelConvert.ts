@@ -8,7 +8,11 @@ import {
   Scene,
   Vector3,
   WebGLRenderer,
+  type BufferGeometry,
+  type Line,
+  type Material,
   type Object3D,
+  type Points,
 } from 'three';
 import type { ModelCategory } from '@dreamstudio/shared';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -19,6 +23,8 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { toLitMaterial } from './litMaterials';
 
 /**
  * Brings a 3D model file into our library format (GLB, metres) in the browser:
@@ -95,6 +101,49 @@ async function expand(files: File[]): Promise<Map<string, Blob>> {
   return result;
 }
 
+/** Models without normals: edges sharper than this stay sharp, gentler curves are smoothed. */
+const CREASE_ANGLE = (30 * Math.PI) / 180;
+
+/**
+ * Makes a loaded model look like our library models in the room:
+ * - every part gets a material that reacts to the room's light, with the file's shine
+ *   (`toLitMaterial`; old-style materials were saved fully matte, "unlit" ones as stickers);
+ * - parts without normals are smoothed (else curves show flat facets);
+ * - drawn edge lines (SketchUp exports them) are left out: real furniture has no outlines.
+ * Materials and geometry shared between parts stay shared.
+ */
+export function prepareForRooms(root: Object3D): void {
+  const materials = new Map<Material, Material>();
+  const geometries = new Map<BufferGeometry, BufferGeometry>();
+  const lines: Object3D[] = [];
+  const lit = (material: Material) => {
+    let next = materials.get(material);
+    if (!next) {
+      next = toLitMaterial(material);
+      materials.set(material, next);
+    }
+    return next;
+  };
+  root.traverse((object) => {
+    if ((object as Line).isLine || (object as Points).isPoints) {
+      lines.push(object);
+      return;
+    }
+    const mesh = object as Mesh;
+    if (!mesh.isMesh) return;
+    if (!mesh.geometry.attributes.normal) {
+      let smooth = geometries.get(mesh.geometry);
+      if (!smooth) {
+        smooth = toCreasedNormals(mesh.geometry, CREASE_ANGLE);
+        geometries.set(mesh.geometry, smooth);
+      }
+      mesh.geometry = smooth;
+    }
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(lit) : lit(mesh.material);
+  });
+  for (const line of lines) line.removeFromParent();
+}
+
 /** Suggested size correction when a model clearly is not in metres. */
 export function suggestedScale(maxSideM: number): number {
   if (maxSideM > 60) return 0.01; // centimetres
@@ -163,6 +212,7 @@ export async function convertModel(files: File[]): Promise<ConvertedModel> {
         `${missing.length} picture(s) were not found (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ', …' : ''}). Include the whole download (ZIP) to keep them.`,
       );
     }
+    prepareForRooms(root);
     root.updateMatrixWorld(true);
     let box = new Box3().setFromObject(root);
     if (box.isEmpty()) throw new Error('The model is empty (no visible parts).');

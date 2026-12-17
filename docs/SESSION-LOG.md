@@ -691,3 +691,17 @@ Current state and next steps: [STATUS.md](STATUS.md).
 ## 2026-12-17 — Deployed
 
 - Pushed `335eb9a`, `428c690`, `afda609`, `e06fd40` to `main`; deploy started by hand (`railway redeploy -s dreamstudio --from-source -y`) — SUCCESS. Live site checked: health OK, server starts with sharp, served code has Use it now, Make 4K with AI and the light editor.
+
+## 2026-12-17 — Better-looking imported furniture
+
+**Created**
+
+- `features/furniture/litMaterials.ts`: `toLitMaterial` (Phong / Lambert / unlit Basic → lit `MeshStandardMaterial`; textures, colours, glow, sides and transparency kept), `phongRoughness` (roughness from the file's highlight size and strength), `PLAIN_ROUGHNESS` 0.7, `GLASS_ROUGHNESS` 0.08, cached `litVersion`, `sharpenTextures` (anisotropy 8).
+- `modelConvert.ts` `prepareForRooms` before export: lit materials, drawn edge lines left out, creased normals (30°) where a part has none; shared materials and geometry stay shared.
+- `PlacedFurniture.tsx`: furniture imported before is fixed while loading (unlit parts lit, edge lines left out); sharper textures for all furniture.
+- Tests: 10 new (229 client). Checked with a made-up COLLADA side table through the real importer (before / after picture) and in the real editor with an old-style model (temporary company, deleted): lit, no lines, per-part colours work, dark in Night mood, photoreal image fine.
+
+**Decisions**
+
+- No metal guessing from old-style files (a wrong guess looks worse); designers can give a part a library metal.
+- Furniture imported before keeps its matte look until it is imported again; unlit parts and edge lines are fixed without that.
